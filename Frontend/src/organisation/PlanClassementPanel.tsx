@@ -427,7 +427,7 @@ function ActiviteNode(props: NodeProps) {
                                     title={node.verrouille ? titreVerrou : undefined}
                                 >
                                     <i className="fa-solid fa-trash" />{' '}
-                                    {node.children.length > 0 ? 'Supprimer avec sa sous-arborescence' : 'Supprimer'}
+                                    {node.children.length > 0 ? 'Supprimer' : 'Supprimer'}
                                 </button>
                             </div>,
                             document.body

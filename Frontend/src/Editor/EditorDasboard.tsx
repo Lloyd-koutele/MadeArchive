@@ -1,3 +1,4 @@
+import { useParamUrl } from '../hooks/useParamUrl';
 import { useState, useEffect } from 'react';
 import Sidebar from '../Page/Sidebar';
 import Profile from '../Page/Profil';
@@ -30,12 +31,16 @@ type EditorView = 'documents' | 'profile';
 // DocumentController /api/editor, backend).
 type DocumentsTab = 'accessibles' | 'mesDocuments' | 'dossiers' | 'typesDocuments' | 'planClassement' | 'emplacements' | 'corbeille';
 
+const VUES_EDITEUR: readonly EditorView[] = ['documents', 'profile'];
+const ONGLETS_DOCUMENTS: readonly DocumentsTab[] = ['accessibles', 'mesDocuments', 'dossiers', 'typesDocuments', 'planClassement', 'emplacements', 'corbeille'];
+
 function EditorDashboard() {
     const userInfo = getCurrentUserInfo();
     const notify = useNotify();
 
-    const [currentView, setCurrentView] = useState<EditorView>('documents');
-    const [documentsTab, setDocumentsTab] = useState<DocumentsTab>('accessibles');
+    // Vue et onglet dans l'adresse (?vue=…&onglet=…) : un rafraîchissement ou un détour par un autre onglet ramène au même endroit.
+    const [currentView, setCurrentView] = useParamUrl<EditorView>('vue', 'documents', VUES_EDITEUR);
+    const [documentsTab, setDocumentsTab] = useParamUrl<DocumentsTab>('onglet', 'accessibles', ONGLETS_DOCUMENTS);
 
     // Lien profond vers un dossier précis (+ éventuellement son type de
     // document) dans l'onglet "Dossiers" — déclenché par "Ouvrir dans
@@ -219,7 +224,7 @@ function EditorDashboard() {
                                     onPreselectedConsumed={() => setPreselectedTypeId(null)}
                                 />
                             )}
-                            {documentsTab === 'dossiers' && (
+                            {documentsTab === 'dossiers' && uoId !== null && (
                                 <DossiersPanel
                                     uoId={uoId}
                                     initialDossierId={dossierDeepLink?.dossierId ?? null}
@@ -244,14 +249,7 @@ function EditorDashboard() {
                                 <PlanClassementPanel uoId={uoId} />
                             )}
                             {documentsTab === 'emplacements' && (
-                                <PhysicalLocationsPanel
-                                    uoId={uoId}
-                                    mode="gestion"
-                                    onOuvrirDansDossier={(dossierId, typeDocumentId) => {
-                                        setDossierDeepLink({ dossierId, typeDocumentId });
-                                        setDocumentsTab('dossiers');
-                                    }}
-                                />
+                                <PhysicalLocationsPanel uoId={uoId} mode="gestion" />
                             )}
                             {documentsTab === 'corbeille' && (
                                 <Corbeille />

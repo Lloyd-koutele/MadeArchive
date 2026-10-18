@@ -1,4 +1,5 @@
 // AdminDashboard.tsx
+import { useParamUrl, useEffacerPosition } from '../hooks/useParamUrl';
 import { useState, useEffect, useCallback, useMemo, type FormEvent } from 'react';
 import Sidebar from "../Page/Sidebar";
 import UOTree from "../organisation/UOTree";
@@ -68,7 +69,9 @@ interface UONode {
 }
 
 type MainView = 'profile' | 'contenu';
+const VUES_ADMIN: readonly MainView[] = ['profile', 'contenu'];
 type Tab = 'utilisateurs' | 'archives' | 'dossiers' | 'corbeille' | 'journal';
+const ONGLETS_ADMIN: readonly Tab[] = ['utilisateurs', 'archives', 'dossiers', 'corbeille', 'journal'];
 
 const GLOBAL_VIEW_ID = -1;
 const GLOBAL_VIEW_NODE: UONode = {
@@ -83,8 +86,9 @@ function AdminDashboard() {
     const notify = useNotify();
     const confirm = useConfirm();
 
-    const [mainView, setMainView] = useState<MainView>('contenu');
-    const [tab, setTab] = useState<Tab>('utilisateurs');
+    const effacerPosition = useEffacerPosition();
+    const [mainView, setMainView] = useParamUrl<MainView>('vue', 'contenu', VUES_ADMIN);
+    const [tab, setTab] = useParamUrl<Tab>('onglet', 'utilisateurs', ONGLETS_ADMIN);
 
     const [allUOs, setAllUOs] = useState<UONode[]>([]);
     const [currentUOId, setCurrentUOId] = useState<number>(GLOBAL_VIEW_ID);
@@ -267,6 +271,7 @@ function AdminDashboard() {
     }, [tab, currentUOId, fetchUsers]));
 
     const handleSelectUO = (id: number) => {
+        effacerPosition();   // le dossier ouvert appartenait à l'UO précédente
         setCurrentUOId(id);
         setCurrentPage(1);
         setMainView('contenu');

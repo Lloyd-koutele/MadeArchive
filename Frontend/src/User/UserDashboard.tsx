@@ -1,3 +1,4 @@
+import { useParamUrl } from '../hooks/useParamUrl';
 import { useState, useEffect } from 'react';
 import Sidebar from '../Page/Sidebar';
 import Profile from '../Page/Profil';
@@ -8,11 +9,12 @@ import DossiersPanel from '../organisation/DossiersPanel';
 import '../Style/User/User.css';
 
 type UserView = 'documents' | 'dossiers' | 'profile';
+const VUES_UTILISATEUR: readonly UserView[] = ['documents', 'dossiers', 'profile'];
 
 // ─── UserDashboard principal ───
 function UserDashboard() {
     const userInfo = getCurrentUserInfo();
-    const [currentView, setCurrentView] = useState<UserView>('documents');
+    const [currentView, setCurrentView] = useParamUrl<UserView>('vue', 'documents', VUES_UTILISATEUR);
 
     // UO de rattachement — affichée dans le titre du Sidebar, et l'id sert de
     // scope pour le panneau Dossiers (lecture seule pour ce rôle).
@@ -65,7 +67,7 @@ function UserDashboard() {
                 <div className="main-content">
                     {currentView === 'profile' && <Profile userId={userInfo?.id} />}
                     {currentView === 'documents' && <DocumentsAccessibles />}
-                    {currentView === 'dossiers' && <DossiersPanel uoId={uoId} canCreate={false} />}
+                    {currentView === 'dossiers' && uoId !== null && <DossiersPanel uoId={uoId} canCreate={false} />}
                 </div>
             </div>
         </div>

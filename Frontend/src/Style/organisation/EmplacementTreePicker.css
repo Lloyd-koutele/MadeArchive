@@ -1,0 +1,90 @@
+/* Choix de l'emplacement physique des originaux (organisation/EmplacementTreePicker.tsx) */
+.ep-arbre {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-height: 260px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--white-choc);
+    padding: 0.25rem;
+}
+
+.ep-ligne {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    width: 100%;
+    padding: 0.28rem 0.5rem;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    font-size: 0.8rem;
+    color: var(--dark-choc);
+    text-align: left;
+}
+
+button.ep-ligne { cursor: pointer; }
+button.ep-ligne:hover:not(:disabled) { background: var(--cream); }
+
+.ep-ligne i { font-size: 0.8rem; color: var(--text-light); flex-shrink: 0; }
+.ep-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-chemin .ep-nom { cursor: pointer; font-weight: 600; }
+
+.ep-plier {
+    border: none;
+    background: none;
+    padding: 0;
+    width: 1rem;
+    cursor: pointer;
+}
+
+.ep-chemin.conseille { background: rgba(var(--accent-rgb, 6, 174, 253), 0.12); }
+
+.ep-ici {
+    margin-left: auto;
+    flex-shrink: 0;
+    border: 1px solid var(--accent, #06aefd);
+    border-radius: 6px;
+    background: none;
+    color: var(--accent, #06aefd);
+    font-size: 0.7rem;
+    padding: 0.05rem 0.4rem;
+    cursor: pointer;
+}
+.ep-ici:hover { background: var(--accent, #06aefd); color: var(--white-choc, #fff); }
+.ep-ici i { color: inherit; font-size: 0.65rem; }
+
+.ep-stockage.choisi { background: rgba(74, 124, 89, 0.12); color: var(--success); font-weight: 600; }
+.ep-stockage.choisi i { color: var(--success); }
+.ep-aucun.choisi { font-weight: 600; }
+
+.ep-stockage.grise { color: var(--text-light); cursor: not-allowed; opacity: 0.75; }
+.ep-occupation { margin-left: auto; font-size: 0.72rem; color: var(--text-light); flex-shrink: 0; }
+.ep-raison { font-size: 0.7rem; color: var(--text-light); font-style: italic; flex-shrink: 0; }
+.ep-stockage:not(.grise) .ep-raison { display: none; }
+.ep-stockage.grise .ep-occupation { margin-left: 0.4rem; }
+.ep-stockage.grise .ep-raison { margin-left: auto; }
+
+.ep-vide { font-size: 0.78rem; color: var(--text-light); padding: 0.4rem 0.5rem; }
+.ep-vide p { margin: 0 0 0.4rem; }
+.ep-vide .ep-ici { margin-left: 0; }
+
+/* Emplacement choisi, affiché en tête à la place de « — Aucun — » */
+.ep-choisi-tete {
+    background: rgba(74, 124, 89, 0.12);
+    color: var(--success);
+    font-weight: 600;
+    margin-bottom: 0.15rem;
+}
+.ep-choisi-tete i { color: var(--success); }
+.ep-retirer {
+    margin-left: auto;
+    flex-shrink: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: var(--text-light);
+    padding: 0 0.2rem;
+}
+.ep-retirer:hover i { color: var(--error); }

@@ -10,3 +10,46 @@
 .reclasser-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .reclasser-actions { flex-direction: column; align-items: stretch; margin-top: 0.8rem; }
 .reclasser-actions .reclasser-btn { text-align: left; }
+
+/* Changement de type : le document à gauche, le nouveau type et ses métadonnées à droite (deux moitiés égales). */
+.modal-content-large:has(.reclasser-split) {
+    height: 90vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.modal-content-large:has(.reclasser-split) .modal-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.reclasser-split {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 1rem;
+}
+
+.reclasser-apercu {
+    flex: 1 1 0;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.reclasser-form-split {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-y: auto;
+    padding-right: 0.3rem;
+}
+
+@media (max-width: 900px) {
+    .reclasser-split { flex-direction: column; overflow-y: auto; }
+    .reclasser-apercu { flex: 0 0 auto; height: 320px; }
+    .reclasser-form-split { flex: 0 0 auto; overflow: visible; }
+}

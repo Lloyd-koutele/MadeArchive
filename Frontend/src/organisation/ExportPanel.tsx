@@ -65,7 +65,6 @@ function ExportPanel({ isOpen, onClose, uos, defaultUoId }: ExportPanelProps) {
     const [filterTexte, setFilterTexte] = useState('');
 
     // ── Options de fond ──────────────────────────────────────────────────
-    const [separateProjects, setSeparateProjects] = useState(false);
     const [format, setFormat] = useState<ExportFormat>('ZIP_CSV');
     const [excludeCorbeille, setExcludeCorbeille] = useState(true);
     const [includePriveNonMembre, setIncludePriveNonMembre] = useState(false);
@@ -88,7 +87,6 @@ function ExportPanel({ isOpen, onClose, uos, defaultUoId }: ExportPanelProps) {
         if (!isOpen) return;
         setUoId(defaultUoId ?? null);
         setIncludeChildren(true);
-        setSeparateProjects(false);
         setExcludeCorbeille(true);
         setIncludePriveNonMembre(false);
         setMotif('');
@@ -233,7 +231,7 @@ function ExportPanel({ isOpen, onClose, uos, defaultUoId }: ExportPanelProps) {
                 uoIds,
                 docIds,
                 format,
-                separateProjects,
+                separateProjects: true,   // obsolète côté serveur : les dossiers réels sont toujours reproduits
                 excludeCorbeille,
                 includePriveNonMembre: estAdmin && includePriveNonMembre,
                 motif: estAdmin && includePriveNonMembre ? motif.trim() : undefined,
@@ -320,15 +318,6 @@ function ExportPanel({ isOpen, onClose, uos, defaultUoId }: ExportPanelProps) {
                         <option value="ZIP_CSV">ZIP + manifest.csv (empreintes, jetons d'horodatage, signatures)</option>
                         <option value="SEDA">Paquet SEDA 2.1 (manifest.xml + content/)</option>
                     </select>
-                </label>
-                <label className="export-option">
-                    <input
-                        type="checkbox"
-                        checked={separateProjects}
-                        onChange={e => setSeparateProjects(e.target.checked)}
-                        disabled={jobEnCours}
-                    />
-                    Séparer par dossier (dans le ZIP ou l'arborescence SEDA)
                 </label>
                 <label className="export-option">
                     <input

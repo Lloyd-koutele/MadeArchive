@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import CapaciteModal from './CapaciteModal';
+import EmplacementDetailsModal from './EmplacementDetailsModal';
 import {
     getArbreEmplacements,
     changerTypeStockage,
@@ -11,9 +13,6 @@ import {
     definirContrainteEmplacement,
 } from '../services/organisation/PhysicalLocationService';
 import type { PhysicalLocationNodeDto, LocationModeContrainte } from '../services/organisation/PhysicalLocationService';
-import { getDocumentsAccessibles, getDocumentDetail, streamPdfAAsBlob } from '../services/document/DocumentService';
-import type { DocumentListItemDto } from '../services/document/DocumentService';
-import PdfViewer from '../components/PdfViewer';
 import { getTypeDocumentsByUO } from '../services/document/TypedocumentService';
 import type { TypeDocumentDto } from '../services/document/TypedocumentService';
 import { getArbreDossiers } from '../services/organisation/DossierService';
@@ -46,13 +45,6 @@ interface PhysicalLocationsPanelProps {
      * échouer en 403 au clic.
      */
     mode?: 'gestion' | 'lecture';
-    /** "Ouvrir dans l'emplacement" (menu "..." d'un document, voir
-     *  ouvrirEmplacementDocument) — ce panneau n'a pas lui-même d'écran pour
-     *  afficher un document dans son dossier, donc il délègue la navigation
-     *  à l'appelant (EditorDasboard bascule sur l'onglet "Dossiers" et passe
-     *  cet id à DossiersPanel via initialDossierId). Absent = action non
-     *  proposée (ex. mode "lecture" — pas de menu d'actions du tout). */
-    onOuvrirDansDossier?: (dossierId: number, typeDocumentId: number) => void;
 }
 
 /**
@@ -66,7 +58,7 @@ type TreeModalState =
     | { open: true; mode: 'create'; parentId: string | null; parentLabel: string | null }
     | { open: true; mode: 'update'; node: PhysicalLocationNodeDto };
 
-function PhysicalLocationsPanel({ uoId, mode = 'lecture', onOuvrirDansDossier }: PhysicalLocationsPanelProps) {
+function PhysicalLocationsPanel({ uoId, mode = 'lecture' }: PhysicalLocationsPanelProps) {
     const notify = useNotify();
     const confirm = useConfirm();
     const estGestionnaire = mode === 'gestion';
@@ -76,87 +68,44 @@ function PhysicalLocationsPanel({ uoId, mode = 'lecture', onOuvrirDansDossier }:
 
     const [treeModal, setTreeModal] = useState<TreeModalState>({ open: false });
 
-    // ── "Voir les documents" d'un point de stockage — simple liste, lecture
-    // seule, disponible dans les DEUX modes (même un ADMIN/ADMIN_UO en lecture
-    // seule peut consulter ce qu'un nœud contient). ──────────────────────────
-    const [docsModal, setDocsModal] = useState<{ open: boolean; node: PhysicalLocationNodeDto | null }>({ open: false, node: null });
-    const [docsModalDocs, setDocsModalDocs] = useState<DocumentListItemDto[]>([]);
-    const [docsModalLoading, setDocsModalLoading] = useState(false);
-    const [docsModalPage, setDocsModalPage] = useState(1);
-    const [docsModalTotalPages, setDocsModalTotalPages] = useState(1);
+    // ── Détails d'un emplacement (lignée, enfants, capacité, contenu) — lecture seule, tous les modes. ──
+    const [detailsNode, setDetailsNode] = useState<PhysicalLocationNodeDto | null>(null);
 
-    const chargerDocumentsDuNoeud = useCallback((node: PhysicalLocationNodeDto, page: number) => {
-        setDocsModalLoading(true);
-        getDocumentsAccessibles({ physicalLocationId: node.id, uoId, page, size: 10 })
-            .then(result => {
-                setDocsModalDocs(result.content);
-                setDocsModalTotalPages(result.totalPages);
-                setDocsModalPage(page);
-            })
-            .catch(() => setDocsModalDocs([]))
-            .finally(() => setDocsModalLoading(false));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [uoId]);
-
-    const ouvrirDocumentsDuNoeud = (node: PhysicalLocationNodeDto) => {
-        setDocsModal({ open: true, node });
-        chargerDocumentsDuNoeud(node, 1);
-    };
-
-    // ── Actions "..." par document dans la liste ci-dessus ("Voir les
-    // documents" d'un nœud) — deux raccourcis sans quitter l'écran : lire le
-    // document directement (notre lecteur PDF, voir PdfViewer), ou être
-    // amené à son VRAI emplacement dans l'app (son dossier, pas juste son nom
-    // isolé dans cette liste) — ce panneau n'a pas lui-même d'écran pour ça,
-    // il délègue à l'appelant (voir Javadoc onOuvrirDansDossier). ───────────
-    const [lectureDocModal, setLectureDocModal] = useState<{ open: boolean; url: string | null; titre: string | null }>({ open: false, url: null, titre: null });
-
-    const ouvrirEmplacementDocument = async (documentId: string) => {
-        if (!onOuvrirDansDossier) return;
-        try {
-            const detail = await getDocumentDetail(documentId);
-            if (detail.dossierId == null) {
-                notify.error("Ce document n'est rattaché à aucun dossier — pas d'écran dédié pour l'ouvrir ailleurs que dans cette liste.");
-                return;
-            }
-            onOuvrirDansDossier(detail.dossierId, detail.typeDocumentId);
-        } catch {
-            notify.error("Impossible d'ouvrir ce document dans son emplacement");
-        }
-    };
-
-    const ouvrirLectureDocument = async (doc: DocumentListItemDto) => {
-        try {
-            const url = await streamPdfAAsBlob(doc.documentId);
-            setLectureDocModal({ open: true, url, titre: doc.titre });
-        } catch {
-            notify.error("Impossible d'ouvrir ce document");
-        }
-    };
-
-    const fermerLectureDocument = () => {
-        if (lectureDocModal.url) URL.revokeObjectURL(lectureDocModal.url);
-        setLectureDocModal({ open: false, url: null, titre: null });
-    };
-
-    // ── Capacité maximale — modifiable à tout moment (voir Javadoc backend) ──
-    const [capaciteModal, setCapaciteModal] = useState<{ open: boolean; node: PhysicalLocationNodeDto | null }>({ open: false, node: null });
+    // ── Capacité maximale — OBLIGATOIRE (un nombre d'au moins 1, jamais « illimitée »), modifiable à tout moment ──
+    // « conversion » : le nœud est un chemin qu'on convertit en point de stockage — la capacité est alors envoyée
+    // avec le changement de type (voir PhysicalLocationService.changerTypeStockage).
+    const [capaciteModal, setCapaciteModal] = useState<{ open: boolean; node: PhysicalLocationNodeDto | null; conversion: boolean }>({ open: false, node: null, conversion: false });
     const [capaciteValeur, setCapaciteValeur] = useState('');
     const [capaciteSaving, setCapaciteSaving] = useState(false);
 
     const ouvrirCapacite = (node: PhysicalLocationNodeDto) => {
         setCapaciteValeur(node.capaciteMax != null ? String(node.capaciteMax) : '');
-        setCapaciteModal({ open: true, node });
+        setCapaciteModal({ open: true, node, conversion: false });
     };
+
+    const fermerCapacite = () => setCapaciteModal({ open: false, node: null, conversion: false });
 
     const handleDefinirCapacite = async () => {
         if (!capaciteModal.node) return;
-        const valeur = capaciteValeur.trim() === '' ? null : Math.max(1, Number(capaciteValeur));
+        const valeur = Number(capaciteValeur);
+        if (capaciteValeur.trim() === '' || !Number.isInteger(valeur) || valeur < 1) {
+            notify.error('Indiquez le nombre maximal de documents (au moins 1)');
+            return;
+        }
+        if (!capaciteModal.conversion && valeur < capaciteModal.node.nombreDocuments) {
+            notify.error(`Impossible : ${capaciteModal.node.nombreDocuments} document(s) déjà rattaché(s) — la capacité ne peut pas être inférieure`);
+            return;
+        }
         setCapaciteSaving(true);
         try {
-            await definirCapaciteEmplacement(capaciteModal.node.id, valeur);
-            notify.success('Capacité mise à jour');
-            setCapaciteModal({ open: false, node: null });
+            if (capaciteModal.conversion) {
+                const maj = await changerTypeStockage(capaciteModal.node.id, true, valeur);
+                notify.success(`"${maj.name}" — devient point de stockage (${valeur} document(s) max.)`);
+            } else {
+                await definirCapaciteEmplacement(capaciteModal.node.id, valeur);
+                notify.success('Capacité mise à jour');
+            }
+            fermerCapacite();
             charger();
         } catch (err: any) {
             notify.error(err.message ?? 'Erreur lors de la mise à jour de la capacité');
@@ -387,7 +336,16 @@ function PhysicalLocationsPanel({ uoId, mode = 'lecture', onOuvrirDansDossier }:
     };
 
     const handleToggleType = (node: PhysicalLocationNodeDto) =>
-        withBusy(node.id, () => changerTypeStockage(node.id, !node.storagePoint).then(() => {}));
+    {
+        if (!node.storagePoint)
+        {
+            // Devenir point de stockage exige une capacité : on la demande avant de convertir.
+            setCapaciteValeur('');
+            setCapaciteModal({ open: true, node, conversion: true });
+            return Promise.resolve();
+        }
+        return withBusy(node.id, () => changerTypeStockage(node.id, false).then(() => {}));
+    };
 
     const handleToggleStatus = (node: PhysicalLocationNodeDto) =>
         withBusy(node.id, () =>
@@ -562,9 +520,7 @@ function PhysicalLocationsPanel({ uoId, mode = 'lecture', onOuvrirDansDossier }:
                                 onToggleType={handleToggleType}
                                 onToggleStatus={handleToggleStatus}
                                 onDelete={handleSupprimer}
-                                onViewDocuments={ouvrirDocumentsDuNoeud}
-                                onEditCapacite={ouvrirCapacite}
-                                onEditContrainte={ouvrirContrainte}
+                                onViewDetails={setDetailsNode}
                                 onDragStart={handleDragStart}
                                 onDragEnd={handleDragEnd}
                                 onDragOver={handleDragOver}
@@ -608,133 +564,28 @@ function PhysicalLocationsPanel({ uoId, mode = 'lecture', onOuvrirDansDossier }:
                 />
             )}
 
-            {/* ── "Voir les documents" d'un point de stockage — lecture seule ── */}
-            <Modal
-                isOpen={docsModal.open}
-                onClose={() => setDocsModal({ open: false, node: null })}
-                title={docsModal.node ? `Documents — "${docsModal.node.name}"` : 'Documents'}
-                size="large"
-            >
-                {docsModalLoading ? (
-                    <div className="td-loading"><i className="fa-solid fa-spinner fa-spin" /> Chargement…</div>
-                ) : docsModalDocs.length === 0 ? (
-                    <div className="td-empty"><p>Aucun document dans cet emplacement.</p></div>
-                ) : (
-                    <>
-                        <div className="td-table-container">
-                            <table className="td-table">
-                                <thead>
-                                    <tr>
-                                        <th>Titre</th>
-                                        <th>Type</th>
-                                        <th>Statut</th>
-                                        <th>Accès</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {docsModalDocs.map(doc => {
-                                        const menuId = `doc-${doc.documentId}`;
-                                        return (
-                                            <tr key={doc.documentId}>
-                                                <td className="td-nom">{doc.titre}</td>
-                                                <td>{doc.typeDocumentNom}</td>
-                                                <td>{doc.status}</td>
-                                                <td>{doc.access === 'PUBLIC' ? 'Public' : 'Privé'}</td>
-                                                <td>
-                                                    <div className="action-menu-wrapper">
-                                                        <button
-                                                            ref={(el) => { menuButtonRefs.current[menuId] = el; }}
-                                                            onClick={() => toggleMenu(menuId)}
-                                                            className="menu-toggle"
-                                                            aria-label="Plus d'actions"
-                                                            aria-expanded={openMenuId === menuId}
-                                                        >
-                                                            <i className="fa-solid fa-ellipsis" />
-                                                        </button>
-                                                        {openMenuId === menuId && menuPos && createPortal(
-                                                            <div
-                                                                ref={menuRef}
-                                                                className="action-menu"
-                                                                style={{ position: 'fixed', top: menuPos.top, left: menuPos.left, transform: 'translateX(-100%)' }}
-                                                            >
-                                                                {onOuvrirDansDossier && (
-                                                                    <button onClick={() => { closeMenu(); ouvrirEmplacementDocument(doc.documentId); }} className="action-menu-item">
-                                                                        <i className="fa-solid fa-folder-open" /> Ouvrir dans l'emplacement
-                                                                    </button>
-                                                                )}
-                                                                <button onClick={() => { closeMenu(); ouvrirLectureDocument(doc); }} className="action-menu-item">
-                                                                    <i className="fa-solid fa-eye" /> Lire le document
-                                                                </button>
-                                                            </div>,
-                                                            document.body
-                                                        )}
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
-                        {docsModalTotalPages > 1 && (
-                            <div className="pagination">
-                                <button
-                                    className="pagination-btn pagination-nav"
-                                    onClick={() => docsModal.node && chargerDocumentsDuNoeud(docsModal.node, docsModalPage - 1)}
-                                    disabled={docsModalPage === 1 || docsModalLoading}
-                                >‹</button>
-                                <span className="pagination-btn pagination-active">{docsModalPage} / {docsModalTotalPages}</span>
-                                <button
-                                    className="pagination-btn pagination-nav"
-                                    onClick={() => docsModal.node && chargerDocumentsDuNoeud(docsModal.node, docsModalPage + 1)}
-                                    disabled={docsModalPage === docsModalTotalPages || docsModalLoading}
-                                >›</button>
-                            </div>
-                        )}
-                    </>
-                )}
-            </Modal>
-
-            {/* ── "Lire le document" — notre lecteur PDF maison, voir PdfViewer. ── */}
-            {lectureDocModal.open && (
-                <Modal
-                    isOpen
-                    onClose={fermerLectureDocument}
-                    title={lectureDocModal.titre ?? 'Document'}
-                    size="large"
-                >
-                    <PdfViewer url={lectureDocModal.url} className="import-preview-iframe" />
-                </Modal>
-            )}
+            <EmplacementDetailsModal
+                isOpen={detailsNode != null}
+                onClose={() => setDetailsNode(null)}
+                node={detailsNode}
+                arbre={arbre}
+                uoId={uoId}
+            />
 
             {/* ── Capacité maximale — voir PhysicalLocationService.definirCapacite ── */}
-            <Modal
+            <CapaciteModal
                 isOpen={capaciteModal.open}
-                onClose={() => setCapaciteModal({ open: false, node: null })}
+                onClose={fermerCapacite}
                 title={capaciteModal.node ? `Capacité — "${capaciteModal.node.name}"` : 'Capacité'}
-            >
-                <div className="pl-form">
-                    <label>
-                        <p style={{ marginBottom: '0.4rem' }}>
-                            Nombre maximal de documents
-                            {capaciteModal.node && ` Actuellement ${capaciteModal.node.nombreDocuments} document(s).`}
-                        </p>
-                        <input
-                            type="number"
-                            min={1}
-                            placeholder="Illimitée"
-                            value={capaciteValeur}
-                            onChange={(e) => setCapaciteValeur(e.target.value)}
-                        />
-                    </label>
-                    <div className="pl-form-actions">
-                        <button type="button" className="sidebar-btn" disabled={capaciteSaving} onClick={handleDefinirCapacite}>
-                            {capaciteSaving ? <><i className="fa-solid fa-spinner fa-spin" /> Enregistrement…</> : 'Enregistrer'}
-                        </button>
-                    </div>
-                </div>
-            </Modal>
+                detail={capaciteModal.node && !capaciteModal.conversion
+                    ? `Actuellement ${capaciteModal.node.nombreDocuments} document(s).` : undefined}
+                valeur={capaciteValeur}
+                onChange={setCapaciteValeur}
+                onConfirm={handleDefinirCapacite}
+                confirmLabel={capaciteModal.conversion ? 'Convertir' : 'Enregistrer'}
+                saving={capaciteSaving}
+                minimum={capaciteModal.node && !capaciteModal.conversion ? capaciteModal.node.nombreDocuments : 1}
+            />
 
             {/* ── Contrainte d'acceptation — uniquement si le nœud est vide ── */}
             <Modal
@@ -799,7 +650,7 @@ function PlNode({
     node, depth, estGestionnaire, busyId, draggedId, dragOverId,
     expanded, onToggleExpand, filterActive, visibleIds, matchIds,
     onAddChild, onEdit, onToggleType, onToggleStatus, onDelete,
-    onViewDocuments, onEditCapacite, onEditContrainte,
+    onViewDetails,
     onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop,
     openMenuId, menuPos, menuRef, menuButtonRefs, onToggleMenu, onCloseMenu,
 }: {
@@ -822,9 +673,7 @@ function PlNode({
     onToggleType: (node: PhysicalLocationNodeDto) => void;
     onToggleStatus: (node: PhysicalLocationNodeDto) => void;
     onDelete: (node: PhysicalLocationNodeDto) => void;
-    onViewDocuments: (node: PhysicalLocationNodeDto) => void;
-    onEditCapacite: (node: PhysicalLocationNodeDto) => void;
-    onEditContrainte: (node: PhysicalLocationNodeDto) => void;
+    onViewDetails: (node: PhysicalLocationNodeDto) => void;
     onDragStart: (e: React.DragEvent, id: string) => void;
     onDragEnd: () => void;
     onDragOver: (e: React.DragEvent, target: PhysicalLocationNodeDto | null) => void;
@@ -899,7 +748,7 @@ function PlNode({
                         d'écran (jamais de rangée de boutons). Affiché même en mode "lecture" SI
                         storagePoint, pour garder "Voir les documents" accessible, mais sans aucune
                         entrée de gestion dans ce cas (ADMIN/ADMIN_UO). */}
-                    {(estGestionnaire || node.storagePoint) && (
+                    {(
                         <div className="action-menu-wrapper pl-actions-compact">
                             <button
                                 ref={(el) => { menuButtonRefs.current[node.id] = el; }}
@@ -918,49 +767,21 @@ function PlNode({
                                     className="action-menu"
                                     style={{ position: 'fixed', top: menuPos.top, left: menuPos.left, transform: 'translateX(-100%)' }}
                                 >
-                                    {node.storagePoint && (
-                                        <button onClick={() => { onCloseMenu(); onViewDocuments(node); }} className="action-menu-item">
-                                            <i className="fa-solid fa-eye" /> Voir les documents
-                                        </button>
-                                    )}
-                                    {estGestionnaire && !node.storagePoint && !isInactive && (
-                                        <button onClick={() => { onCloseMenu(); onAddChild(node.id, node.name); }} className="action-menu-item">
-                                            <i className="fa-solid fa-plus" /> Ajouter un enfant
-                                        </button>
-                                    )}
-                                    {estGestionnaire && node.storagePoint && (
-                                        <>
-                                            <button onClick={() => { onCloseMenu(); onEditCapacite(node); }} className="action-menu-item">
-                                                <i className="fa-solid fa-gauge-high" /> Modifier la capacité
-                                            </button>
-                                            <button
-                                                onClick={() => { onCloseMenu(); onEditContrainte(node); }}
-                                                className="action-menu-item"
-                                                disabled={node.nombreDocuments > 0}
-                                            >
-                                                <i className="fa-solid fa-filter" /> Modifier la contrainte
-                                            </button>
-                                        </>
-                                    )}
+                                    <button onClick={() => { onCloseMenu(); onViewDetails(node); }} className="action-menu-item">
+                                        <i className="fa-solid fa-circle-info" /> Détails
+                                    </button>
                                     {estGestionnaire && (
                                         <>
                                             <button onClick={() => { onCloseMenu(); onEdit(node); }} className="action-menu-item">
                                                 <i className="fa-solid fa-pen" /> Modifier
                                             </button>
-                                            {/* Une racine de l'UO reste toujours un nœud chemin : jamais proposée en stockage. */}
-                                            {(node.storagePoint || depth > 0) && (
-                                                <button onClick={() => { onCloseMenu(); onToggleType(node); }} className="action-menu-item">
-                                                    <i className="fa-solid fa-shuffle" />{' '}
-                                                    {node.storagePoint ? 'Convertir en chemin' : 'Convertir en stockage'}
-                                                </button>
-                                            )}
                                             <button onClick={() => { onCloseMenu(); onToggleStatus(node); }} className="action-menu-item">
                                                 <i className={`fa-solid ${isInactive ? 'fa-toggle-off' : 'fa-toggle-on'}`} />{' '}
                                                 {isInactive ? 'Réactiver' : 'Désactiver'}
                                             </button>
                                             <button onClick={() => { onCloseMenu(); onDelete(node); }} className="action-menu-item">
                                                 <i className="fa-solid fa-trash" />{' '}
-                                                {node.children.length > 0 ? 'Supprimer avec sa sous-arborescence' : 'Supprimer'}
+                                                {node.children.length > 0 ? 'Supprimer' : 'Supprimer'}
                                             </button>
                                         </>
                                     )}
@@ -992,9 +813,7 @@ function PlNode({
                             onToggleType={onToggleType}
                             onToggleStatus={onToggleStatus}
                             onDelete={onDelete}
-                            onViewDocuments={onViewDocuments}
-                            onEditCapacite={onEditCapacite}
-                            onEditContrainte={onEditContrainte}
+                            onViewDetails={onViewDetails}
                             onDragStart={onDragStart}
                             onDragEnd={onDragEnd}
                             onDragOver={onDragOver}

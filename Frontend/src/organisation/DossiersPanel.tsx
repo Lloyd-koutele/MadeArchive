@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import {
     creerDossier,
@@ -91,6 +92,12 @@ function formatDate(iso: string | null): string {
 }
 
 // Même teinte que les dossiers de "Mes documents" — voir MesDocumentsEditor.tsx.
+/** « A / B / C » → « A / B » : la lignée des parents d'un dossier, sans lui (DossierDetailDto.cheminComplet, racine en premier). */
+const cheminDesParents = (cheminComplet: string): string => {
+    const segments = cheminComplet.split(' / ');
+    return segments.slice(0, -1).join(' / ');
+};
+
 const FOLDER_GLASS_COLOR = '#8B5E3C';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -385,14 +392,14 @@ function DossiersPanel({ uoId, canCreate = true, initialDossierId = null, initia
     // Navigation : dossiers → types
     // ─────────────────────────────────────────────────────────────────────
 
-    const ouvrirDossier = (id: number, onCharge?: (detail: DossierDetailDto) => void) => {
+    const ouvrirDossier = (id: number, onCharge?: (detail: DossierDetailDto) => void, onErreur?: () => void) => {
         setDossierActifLoading(true);
         setPanelView('types');
         setFiltreContenuDossier('');
         setSelectedDossierIds(new Set());
         getDossierDetail(id)
             .then(detail => { setDossierActif(detail); onCharge?.(detail); })
-            .catch(err => { notify.error(err.message); setPanelView('dossiers'); })
+            .catch(err => { notify.error(err.message); setPanelView('dossiers'); onErreur?.(); })
             .finally(() => setDossierActifLoading(false));
         chargerSousDossiers(id);
     };
@@ -412,6 +419,77 @@ function DossiersPanel({ uoId, canCreate = true, initialDossierId = null, initia
         onInitialDossierConsumed?.();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [initialDossierId, initialTypeDocumentId]);
+
+    // ── Position dans l'adresse (?dossier=42&type=7) ─────────────────────────────────────────────────────────
+    // Le dossier ouvert et le type ouvert dans ce dossier sont écrits dans l'adresse à chaque navigation, et relus
+    // à l'ouverture du panneau, au rafraîchissement, au retour depuis un autre onglet et avec « page précédente » :
+    // on retombe exactement là où on était, au lieu de la liste racine.
+    const [paramsUrl, setParamsUrl] = useSearchParams();
+    const dossierUrl = paramsUrl.get('dossier');
+    const typeUrl = paramsUrl.get('type');
+    const dossierCourantId = dossierActif?.id ?? null;
+    const typeCourantId = panelView === 'documents' ? (typeActif?.typeDocumentId ?? null) : null;
+    // Valeurs courantes lues par les effets sans les rendre dépendantes de chaque changement d'état.
+    const positionCourante = useRef({ dossier: dossierCourantId, type: typeCourantId, url: { dossier: dossierUrl, type: typeUrl } });
+    positionCourante.current = { dossier: dossierCourantId, type: typeCourantId, url: { dossier: dossierUrl, type: typeUrl } };
+    // true tant qu'une position lue dans l'adresse est en cours de rechargement : l'adresse ne doit pas être réécrite
+    // (donc effacée) pendant que le dossier visé n'est pas encore chargé.
+    const restauration = useRef(dossierUrl != null);
+
+    // État → adresse
+    useEffect(() => {
+        if (restauration.current) return;
+        const url = positionCourante.current.url;
+        const voulu = { dossier: dossierCourantId != null ? String(dossierCourantId) : null, type: typeCourantId != null ? String(typeCourantId) : null };
+        if (url.dossier === voulu.dossier && url.type === voulu.type) return;
+        setParamsUrl(prec => {
+            const n = new URLSearchParams(prec);
+            if (voulu.dossier != null) n.set('dossier', voulu.dossier); else n.delete('dossier');
+            if (voulu.type != null) n.set('type', voulu.type); else n.delete('type');
+            return n;
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [dossierCourantId, typeCourantId]);
+
+    // Adresse → état (ouverture, rafraîchissement, « page précédente »)
+    useEffect(() => {
+        const cible = dossierUrl != null ? Number(dossierUrl) : null;
+        const typeCible = typeUrl != null ? Number(typeUrl) : null;
+        const { dossier, type } = positionCourante.current;
+        if (cible === dossier && typeCible === type) { restauration.current = false; return; }
+
+        if (cible == null || Number.isNaN(cible)) {
+            // Retour à la liste racine
+            restauration.current = false;
+            setPanelView('dossiers');
+            setDossierActif(null);
+            setTypeActif(null);
+            setSousDossiers([]);
+            return;
+        }
+        if (cible !== dossier) {
+            restauration.current = true;
+            ouvrirDossier(
+                cible,
+                detail => {
+                    const t = typeCible != null ? detail.typesAttendus.find(x => x.typeDocumentId === typeCible) : undefined;
+                    if (t) ouvrirType(t, detail.id);
+                    restauration.current = false;
+                },
+                () => {
+                    // Dossier introuvable ou inaccessible : on nettoie l'adresse et on reste sur la liste.
+                    restauration.current = false;
+                    setParamsUrl(prec => { const n = new URLSearchParams(prec); n.delete('dossier'); n.delete('type'); return n; }, { replace: true });
+                },
+            );
+        } else if (typeCible == null) {
+            retourAuxTypes();
+        } else {
+            const t = dossierActif?.typesAttendus.find(x => x.typeDocumentId === typeCible);
+            if (t) ouvrirType(t, cible);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [dossierUrl, typeUrl]);
 
     const chargerSousDossiers = (parentId: number) => {
         if (!uoId) return;
@@ -1310,8 +1388,9 @@ function DossiersPanel({ uoId, canCreate = true, initialDossierId = null, initia
         return (
             <div className="mes-docs-wrapper">
                 <div className="docs-breadcrumb">
-                    <button className="breadcrumb-back" onClick={retourAuxTypes}>
-                        <i className="fa-solid fa-arrow-left" /> {dossierActif.nom}
+                    <button className="breadcrumb-back breadcrumb-back-chemin" onClick={retourAuxTypes} title={dossierActif.cheminComplet}>
+                        <i className="fa-solid fa-arrow-left" />
+                        <span className="breadcrumb-chemin">{dossierActif.cheminComplet}</span>
                     </button>
                     <i className="fa-solid fa-chevron-right breadcrumb-sep" />
                     <span
@@ -1613,8 +1692,13 @@ function DossiersPanel({ uoId, canCreate = true, initialDossierId = null, initia
                         onDragOver={handleDragOverParentCible}
                         onDragLeave={() => setDragOverParentCible(false)}
                         onDrop={handleDropVersParentCible}
+                        title={dossierActif?.parentNom ? cheminDesParents(dossierActif.cheminComplet) : undefined}
                     >
-                        <i className="fa-solid fa-arrow-left" /> {dossierActif?.parentNom ?? 'Dossiers'}
+                        {/* Toute la lignée jusqu'au dossier ouvert (affiché à droite) : on voit d'où il vient. */}
+                        <i className="fa-solid fa-arrow-left" />
+                        <span className="breadcrumb-chemin">
+                            {dossierActif?.parentNom ? cheminDesParents(dossierActif.cheminComplet) : 'Dossiers'}
+                        </span>
                     </button>
                     <i className="fa-solid fa-chevron-right breadcrumb-sep" />
                     {peutGererTypes && (

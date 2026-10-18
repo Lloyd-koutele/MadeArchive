@@ -1381,7 +1381,10 @@ function DocumentsAccessibles({ uoId = null, modeAdministration = false, modeEdi
                         onGenererAttestation={handleGenererAttestation}
                         attestationUrl={attestationUrl}
                         attestationLoading={attestationLoading}
-                        onEmplacementChange={(d) => setDetail(modeAdministration ? sansGestion(d) : d)}
+                        onEmplacementChange={(d) => {
+                            setDetail(modeAdministration ? sansGestion(d) : d);
+                            loadDocuments(filtres, page);   // la liste derrière la fiche reflète tout de suite le changement
+                        }}
                         demarrerEditionMeta={metaEditAuto}
                         onEditionMetaDemarree={() => setMetaEditAuto(false)}
                     />

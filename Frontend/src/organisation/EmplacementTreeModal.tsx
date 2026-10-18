@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import Modal from '../Page/Modal';
+import CapaciteModal from './CapaciteModal';
 import {
     creerArborescence,
     mettreAJourArborescence,
@@ -117,6 +118,18 @@ function aUneContrainteIncomplete(node: DraftNode): boolean {
     return incomplete || node.children.some(aUneContrainteIncomplete);
 }
 
+/** Un NOUVEAU point de stockage doit avoir une capacité maximale (nombre d'au moins 1) : pas d'emplacement illimité. */
+function aUneCapaciteManquante(node: DraftNode): boolean {
+    const manquante = !node.id && node.storagePoint && (node.capaciteMax == null || node.capaciteMax < 1);
+    return manquante || node.children.some(aUneCapaciteManquante);
+}
+
+/** Racine = un chemin neuf dont l'unique fils est un point de stockage neuf sans descendance : on peut le « dé-envelopper ». */
+function peutDeballer(r: DraftNode): boolean {
+    const f = r.children[0];
+    return r.children.length === 1 && !r.id && !r.storagePoint && !!f && !f.id && f.storagePoint && f.children.length === 0;
+}
+
 function compterNoeuds(node: DraftNode): number {
     return 1 + node.children.reduce((total, c) => total + compterNoeuds(c), 0);
 }
@@ -164,6 +177,13 @@ interface EmplacementTreeModalProps {
     /** mode="create" avec parentChoices — type ou dossier à pré-remplir sur le point de stockage créé sous un chemin
      *  existant (dossier prioritaire : un point lié au dossier accepte tous ses types de documents). */
     contrainteParDefaut?: ContrainteParDefaut;
+    /** mode="create" avec parentChoices — chemin parent présélectionné à l'ouverture (proposition de l'écran d'archivage). */
+    parentInitial?: string | null;
+    /** mode="create" avec parentChoices — nom proposé pour le point de stockage (celui du dossier, sinon du type). */
+    nomParDefaut?: string;
+    /** mode="update" — un NOUVEAU point de stockage ajouté d'office sous le nœud modifié (nom et contrainte proposés) :
+     *  « + ici » sur un chemin, à l'archivage — tout reste modifiable avant d'enregistrer. */
+    nouvelEnfant?: { nom?: string; contrainte?: ContrainteParDefaut };
     /** mode="update" — nœud cliqué + sa descendance actuelle (déjà en mémoire, pas de re-fetch de l'arbre). */
     existingNode?: PhysicalLocationNodeDto;
     /** mode="update" — true si le nœud modifié est une racine de l'UO (sans parent) : elle reste toujours un nœud chemin. */
@@ -206,7 +226,7 @@ interface EmplacementTreeModalProps {
  *   modifient via les raccourcis dédiés (onEditCapacite/onEditContrainte),
  *   jamais en brouillon ici (voir EmplacementNodeCard).
  */
-function EmplacementTreeModal({ isOpen, onClose, uoId, mode, parentId = null, parentLabel = null, parentChoices, contrainteParDefaut, existingNode, existingEstRacine = false, onEditCapacite, onEditContrainte, onSaved }: EmplacementTreeModalProps) {
+function EmplacementTreeModal({ isOpen, onClose, uoId, mode, parentId = null, parentLabel = null, parentChoices, contrainteParDefaut, parentInitial = null, nomParDefaut, nouvelEnfant, existingNode, existingEstRacine = false, onEditCapacite, onEditContrainte, onSaved }: EmplacementTreeModalProps) {
     const notify = useNotify();
     const [root, setRoot] = useState<DraftNode | null>(null);
     const [saving, setSaving] = useState(false);
@@ -216,7 +236,10 @@ function EmplacementTreeModal({ isOpen, onClose, uoId, mode, parentId = null, pa
     // Chemin existant choisi comme parent ('' = pas de choix : on garde parentId, donc la racine de l'UO par défaut).
     const [parentChoisi, setParentChoisi] = useState('');
     const parentEffectif: string | null = (parentChoices && parentChoisi) ? parentChoisi : parentId;
-    useEffect(() => { if (isOpen) setParentChoisi(''); }, [isOpen]);
+    useEffect(() => { if (isOpen) setParentChoisi(parentInitial ?? ''); }, [isOpen]);
+    // Sous un chemin existant choisi à l'archivage, le nœud de départ est un point de stockage que l'on peut
+    // « envelopper » dans de nouveaux chemins (changer son type, ou « Ajouter un chemin avant ce nœud »).
+    const racineLibre = mode === 'create' && !!parentChoices && parentEffectif != null;
 
     // Types de documents / dossiers de l'UO — pour le sélecteur du mode
     // "Type unique"/"Dossier" (voir EmplacementNodeCard), et pour savoir s'il
@@ -249,6 +272,7 @@ function EmplacementTreeModal({ isOpen, onClose, uoId, mode, parentId = null, pa
             if (parentEffectif != null && parentChoices && contrainteParDefaut)
             {
                 r.storagePoint = true;
+                if (nomParDefaut) r.name = nomParDefaut;
                 if (contrainteParDefaut.dossierId != null)
                 {
                     r.modeContrainte = 'DOSSIER';
@@ -282,13 +306,49 @@ function EmplacementTreeModal({ isOpen, onClose, uoId, mode, parentId = null, pa
                 nombreDocuments: existingNode.nombreDocuments,
                 children: existingNode.children.map(versDraftExistant),
             };
+            if (nouvelEnfant) {
+                const e: DraftNode = { ...noeudVide(), storagePoint: true, name: nouvelEnfant.nom ?? '' };
+                const c = nouvelEnfant.contrainte;
+                if (c?.dossierId != null) { e.modeContrainte = 'DOSSIER'; e.dossierId = c.dossierId; }
+                else if (c?.typeDocumentId != null) { e.modeContrainte = 'TYPE_UNIQUE'; e.typeDocumentId = c.typeDocumentId; }
+                r.children = [...r.children, e];
+                setRoot(r);
+                setFocusedKey(e.key);
+                return;
+            }
             setRoot(r);
             setFocusedKey(r.key);
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, mode, existingNode, parentEffectif]);
 
-    const handlePatch = (key: string, patch: Partial<DraftNode>) => setRoot(r => r && mettreAJourNoeud(r, key, patch));
+    /** Un nouveau chemin (nom à saisir) au-dessus du nœud : Sous « Placard 1 » › [nouveau chemin] › [point de stockage]. */
+    const envelopper = (r: DraftNode): DraftNode => ({ ...noeudVide(), storagePoint: false, children: [r] });
+
+    const handlePatch = (key: string, patch: Partial<DraftNode>) => setRoot(r => {
+        if (!r) return r;
+        if (key === r.key && racineLibre && !r.id) {
+            // Changer le type d'un point de stockage en « chemin » : il devient le fils d'un nouveau chemin (rien n'est
+            // perdu : nom, capacité et contrainte restent sur le point de stockage). L'inverse « dé-enveloppe ».
+            if (patch.storagePoint === false && r.storagePoint) {
+                const enveloppe = envelopper(r);
+                setFocusedKey(enveloppe.key);
+                return enveloppe;
+            }
+            if (patch.storagePoint === true && !r.storagePoint && peutDeballer(r)) {
+                setFocusedKey(r.children[0].key);
+                return r.children[0];
+            }
+        }
+        return mettreAJourNoeud(r, key, patch);
+    });
+
+    const ajouterCheminAvant = () => setRoot(r => {
+        if (!r) return r;
+        const enveloppe = envelopper(r);
+        setFocusedKey(enveloppe.key);
+        return enveloppe;
+    });
     const handleAddChild = (parentKey: string) => setRoot(r => r && ajouterEnfant(r, parentKey));
     const handleRemove = (key: string) => setRoot(r => r && supprimerDescendant(r, key));
 
@@ -296,6 +356,10 @@ function EmplacementTreeModal({ isOpen, onClose, uoId, mode, parentId = null, pa
         if (!root) return;
         if (aUnNomManquant(root)) {
             notify.error('Chaque nœud doit avoir un nom');
+            return;
+        }
+        if (aUneCapaciteManquante(root)) {
+            notify.error('Indiquez la capacité maximale (un nombre de documents) de chaque point de stockage');
             return;
         }
         if (aUneContrainteIncomplete(root)) {
@@ -354,12 +418,20 @@ function EmplacementTreeModal({ isOpen, onClose, uoId, mode, parentId = null, pa
                                 </select>
                             </div>
                         )}
+                        {racineLibre && (
+                            <div className="form-field">
+                                <button type="button" className="tbo-footer-btn" onClick={ajouterCheminAvant}>
+                                    <i className="fa-solid fa-route" /> Ajouter un chemin avant ce nœud
+                                </button>
+                            </div>
+                        )}
                         <div className="tbo-wrap">
                             <div className="tbo-root">
                                 <EmplacementNodeCard
                                     node={root}
                                     isRoot
                                     racineDeLUO={mode === 'create' ? parentEffectif === null : existingEstRacine}
+                                    racineLibre={racineLibre}
                                     uoId={uoId}
                                     typesUO={typesUO}
                                     aDesDossiers={aDesDossiers}
@@ -397,11 +469,13 @@ function EmplacementTreeModal({ isOpen, onClose, uoId, mode, parentId = null, pa
  * visible porte ses propres actions (+ enfant à côté du badge, supprimer si
  * applicable).
  */
-function EmplacementNodeCard({ node, isRoot, racineDeLUO = false, uoId, typesUO, aDesDossiers, onEditCapacite, onEditContrainte, focusedKey, onFocus, onPatch, onAddChild, onRemove }: {
+function EmplacementNodeCard({ node, isRoot, racineDeLUO = false, racineLibre = false, uoId, typesUO, aDesDossiers, onEditCapacite, onEditContrainte, focusedKey, onFocus, onPatch, onAddChild, onRemove }: {
     node: DraftNode;
     isRoot: boolean;
     /** true si ce nœud est une racine de l'UO (pas seulement la racine du brouillon) : toujours un nœud chemin. */
     racineDeLUO?: boolean;
+    /** true : la racine d'un NOUVEAU brouillon peut changer de type (accrochée sous un chemin existant, voir racineLibre du modal). */
+    racineLibre?: boolean;
     uoId: number;
     typesUO: TypeDocumentDto[];
     aDesDossiers: boolean;
@@ -422,7 +496,7 @@ function EmplacementNodeCard({ node, isRoot, racineDeLUO = false, uoId, typesUO,
     // brouillon librement. Un nœud existant ou la racine elle-même ne se
     // supprime jamais depuis ce modal (voir Javadoc du composant).
     const supprimable = !isRoot && !estExistant;
-    const peutDevenirStockage = node.children.length === 0;
+    const peutDevenirStockage = node.children.length === 0 || (racineLibre && isRoot && peutDeballer(node));
     // La racine d'une arborescence qu'on est en train de créer ne peut
     // jamais devenir un point de stockage (retour utilisateur 10/2026) —
     // forcée "chemin" dès l'initialisation (voir useEffect mode="create"
@@ -430,12 +504,15 @@ function EmplacementNodeCard({ node, isRoot, racineDeLUO = false, uoId, typesUO,
     // arrière. Un nœud racine EXISTANT (mode="update") n'est pas concerné :
     // il a pu être créé avant cette règle, ou la règle serveur sur les
     // nœuds existants (changerTypeStockage) suffit déjà à le protéger.
-    const racineNouvelleVerrouillee = isRoot && (!estExistant || racineDeLUO);
+    const racineNouvelleVerrouillee = isRoot && ((!estExistant && !racineLibre) || racineDeLUO);
     const type = node.storagePoint ? 'stockage' : 'chemin';
     // Le changement de type d'un nœud EXISTANT part vers le serveur tout de
     // suite (voir Javadoc du composant) — ce spinner local évite un double
     // clic pendant l'aller-retour.
     const [convertingType, setConvertingType] = useState(false);
+    // Capacité demandée avant de convertir un nœud EXISTANT en point de stockage (voir handleToggleType).
+    const [convCapOpen, setConvCapOpen] = useState(false);
+    const [convCapValeur, setConvCapValeur] = useState('');
     // Capacité/contrainte d'un NOUVEAU point de stockage — mêmes champs que
     // pour un nœud existant (onEditCapacite/onEditContrainte), mais ouverts
     // en local (rien à sauvegarder côté serveur avant "Créer"/"Enregistrer" :
@@ -472,11 +549,36 @@ function EmplacementNodeCard({ node, isRoot, racineDeLUO = false, uoId, typesUO,
                 : { storagePoint: true });
             return;
         }
+        if (!node.storagePoint) {
+            // Devenir point de stockage exige une capacité : on la demande avant de convertir.
+            setConvCapValeur('');
+            setConvCapOpen(true);
+            return;
+        }
         setConvertingType(true);
         try {
-            const updated = await changerTypeStockage(node.id!, !node.storagePoint);
-            onPatch(node.key, { storagePoint: updated.storagePoint });
+            const updated = await changerTypeStockage(node.id!, false);
+            onPatch(node.key, { storagePoint: updated.storagePoint, capaciteMax: null });
             notify.success(`"${updated.name}" — devient ${updated.storagePoint ? 'point de stockage' : 'nœud chemin'}`);
+        } catch (err: any) {
+            notify.error(err.message ?? 'Erreur lors du changement de type');
+        } finally {
+            setConvertingType(false);
+        }
+    };
+
+    const confirmerConversionEnStockage = async () => {
+        const capacite = Number(convCapValeur);
+        if (convCapValeur.trim() === '' || !Number.isInteger(capacite) || capacite < 1) {
+            notify.error('Indiquez le nombre maximal de documents (au moins 1)');
+            return;
+        }
+        setConvertingType(true);
+        try {
+            const updated = await changerTypeStockage(node.id!, true, capacite);
+            onPatch(node.key, { storagePoint: updated.storagePoint, capaciteMax: updated.capaciteMax });
+            setConvCapOpen(false);
+            notify.success(`"${updated.name}" — devient point de stockage (${capacite} document(s) max.)`);
         } catch (err: any) {
             notify.error(err.message ?? 'Erreur lors du changement de type');
         } finally {
@@ -528,6 +630,19 @@ function EmplacementNodeCard({ node, isRoot, racineDeLUO = false, uoId, typesUO,
                     )}
                 </div>
 
+                {convCapOpen && (
+                    <CapaciteModal
+                        isOpen
+                        onClose={() => setConvCapOpen(false)}
+                        title={`Capacité — "${node.name}"`}
+                        valeur={convCapValeur}
+                        onChange={setConvCapValeur}
+                        onConfirm={confirmerConversionEnStockage}
+                        confirmLabel="Convertir"
+                        saving={convertingType}
+                    />
+                )}
+
                 {/* Capacité + contrainte d'acceptation d'un NOUVEAU point de
                     stockage — mêmes deux boutons "Capacité"/"Contrainte" que
                     pour un nœud existant (voir bloc estExistant ci-dessous),
@@ -539,7 +654,7 @@ function EmplacementNodeCard({ node, isRoot, racineDeLUO = false, uoId, typesUO,
                 {node.storagePoint && !estExistant && (
                     <div className="tbo-constraint-summary" onClick={e => e.stopPropagation()}>
                         <p>
-                            {node.capaciteMax != null ? `${node.capaciteMax} document(s) max.` : 'Illimitée'}
+                            {node.capaciteMax != null ? `${node.capaciteMax} document(s) max.` : 'capacité à définir'}
                             {' — '}
                             {node.modeContrainte === 'LIBRE' && 'contrainte à définir'}
                             {node.modeContrainte === 'TYPE_UNIQUE' && (
@@ -552,30 +667,19 @@ function EmplacementNodeCard({ node, isRoot, racineDeLUO = false, uoId, typesUO,
                                 <i className="fa-solid fa-pen" /> Capacité
                             </button>
                             <button type="button" className="tbo-footer-btn" onClick={() => setContrainteModalOpen(true)}>
-                                <i className="fa-solid fa-pen" /> Choisir
+                                <i className="fa-solid fa-pen" /> Contrainte
                             </button>
                         </div>
 
                         {capaciteModalOpen && (
-                            <Modal isOpen onClose={() => setCapaciteModalOpen(false)} title={`Capacité — "${node.name || 'nouveau nœud'}"`}>
-                                <div className="pl-form">
-                                    <label>
-                                        <p style={{ marginBottom: '0.4rem' }}>Nombre maximal de documents — laisser vide pour aucune limite.</p>
-                                        <input
-                                            type="number"
-                                            min={1}
-                                            placeholder="Illimitée"
-                                            value={node.capaciteMax ?? ''}
-                                            onChange={(e) => onPatch(node.key, {
-                                                capaciteMax: e.target.value === '' ? null : Math.max(1, Number(e.target.value)),
-                                            })}
-                                        />
-                                    </label>
-                                    <div className="pl-form-actions">
-                                        <button type="button" className="sidebar-btn" onClick={() => setCapaciteModalOpen(false)}>OK</button>
-                                    </div>
-                                </div>
-                            </Modal>
+                            <CapaciteModal
+                                isOpen
+                                onClose={() => setCapaciteModalOpen(false)}
+                                title={`Capacité — "${node.name || 'nouveau nœud'}"`}
+                                valeur={node.capaciteMax != null ? String(node.capaciteMax) : ''}
+                                onChange={(v) => onPatch(node.key, { capaciteMax: v === '' ? null : Math.max(1, Math.floor(Number(v)) || 1) })}
+                                onConfirm={() => setCapaciteModalOpen(false)}
+                            />
                         )}
 
                         {contrainteModalOpen && (
@@ -645,7 +749,7 @@ function EmplacementNodeCard({ node, isRoot, racineDeLUO = false, uoId, typesUO,
                                 )}
                                 {onEditContrainte && (
                                     <button type="button" className="tbo-footer-btn" onClick={() => onEditContrainte(cibleEdition)}>
-                                        <i className="fa-solid fa-pen" /> Choisir
+                                        <i className="fa-solid fa-pen" /> Contrainte
                                     </button>
                                 )}
                             </div>

@@ -24,7 +24,7 @@ export interface PhysicalLocationDto {
     description: string | null;
     status: LocationStatus;
     storagePoint: boolean;
-    /** Nombre maximal de documents (storagePoint=true seulement) — null = illimité. */
+    /** Nombre maximal de documents (storagePoint=true seulement) — null seulement pour un ancien point de stockage jamais renseigné. */
     capaciteMax: number | null;
     /** Nombre de documents actuellement rattachés (vivants, hors DELETED). */
     nombreDocuments: number;
@@ -169,10 +169,11 @@ export const modifierEmplacement = async (id: string, dto: PhysicalLocationUpdat
     }
 };
 
-export const changerTypeStockage = async (id: string, storagePoint: boolean): Promise<PhysicalLocationDto> => {
+/** capaciteMax est OBLIGATOIRE pour devenir point de stockage (storagePoint=true) : il n'y a pas d'emplacement illimité. */
+export const changerTypeStockage = async (id: string, storagePoint: boolean, capaciteMax?: number): Promise<PhysicalLocationDto> => {
     try {
         const response = await api.put(`/editor/physical-locations/${id}/type-stockage`, null, {
-            params: { storagePoint },
+            params: storagePoint && capaciteMax != null ? { storagePoint, capaciteMax } : { storagePoint },
         });
         return response.data;
     } catch (error: any) {
@@ -180,13 +181,11 @@ export const changerTypeStockage = async (id: string, storagePoint: boolean): Pr
     }
 };
 
-/** capaciteMax null = retire la limite (illimité). Modifiable à tout moment
- *  (contrairement à definirContrainteEmplacement), refusé seulement si
- *  inférieur au nombre de documents déjà rattachés. */
-export const definirCapaciteEmplacement = async (id: string, capaciteMax: number | null): Promise<PhysicalLocationDto> => {
+/** capaciteMax obligatoire (entier d'au moins 1) : un point de stockage n'est jamais illimité. Modifiable à tout moment. */
+export const definirCapaciteEmplacement = async (id: string, capaciteMax: number): Promise<PhysicalLocationDto> => {
     try {
         const response = await api.put(`/editor/physical-locations/${id}/capacite`, null, {
-            params: capaciteMax != null ? { capaciteMax } : {},
+            params: { capaciteMax },
         });
         return response.data;
     } catch (error: any) {
@@ -255,6 +254,22 @@ export const supprimerEmplacement = async (id: string): Promise<void> => {
 export const getEmplacementById = async (id: string): Promise<PhysicalLocationDto> => {
     try {
         const response = await api.get(`/user/physical-locations/${id}`);
+        return response.data;
+    } catch (error: any) {
+        throw extractMessage(error);
+    }
+};
+
+/** Ce que contient réellement un point de stockage — voir PhysicalLocationService.getContenu côté serveur. */
+export interface PhysicalLocationContenuDto {
+    total: number;
+    parType: { type: string; nombre: number }[];
+    parDossier: { dossierId: number; nombre: number }[];
+}
+
+export const getContenuEmplacement = async (id: string): Promise<PhysicalLocationContenuDto> => {
+    try {
+        const response = await api.get(`/user/physical-locations/${id}/contenu`);
         return response.data;
     } catch (error: any) {
         throw extractMessage(error);

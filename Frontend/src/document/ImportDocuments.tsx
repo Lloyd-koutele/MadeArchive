@@ -8,8 +8,10 @@ import {
     getAllTypeDocuments,
     getCandidatsGroupe,
     streamPdfAAsBlob,
+    getDocumentDetail,
 } from '../services/document/DocumentService';
 import type {
+    DocumentDetailDto,
     BulkUploadReportDto,
     BulkOcrPreviewResponseDto,
     OcrPreviewItemDto,
@@ -29,6 +31,10 @@ import type { PhysicalLocationDto, PhysicalLocationNodeDto } from '../services/o
 // d'arborescence profite aux deux écrans à la fois.
 import EmplacementTreeModal from '../organisation/EmplacementTreeModal';
 import type { ParentPossible } from '../organisation/EmplacementTreeModal';
+import { proposerChemins } from '../organisation/propositionsEmplacement';
+import EmplacementTreePicker from '../organisation/EmplacementTreePicker';
+import type { PropositionChemin } from '../organisation/propositionsEmplacement';
+import { getArbreDossiers } from '../services/organisation/DossierService';
 import DossierTreePicker from '../organisation/DossierTreePicker';
 import { getPlanClassement, aplatirPlanClassement } from '../services/organisation/PlanClassementService';
 import type { PlanClassementOption } from '../services/organisation/PlanClassementService';
@@ -43,6 +49,9 @@ import '../Style/Editor/Editor.css';
  *  une page (voir singlePageSheets côté serveur) est jugé trop petit pour
  *  rester confortablement lisible — voir handleFinalize. */
 const POLICE_MIN_SEUIL_PT = 8;
+
+/** Nombre de fichiers affichés à la fois dans le bandeau de l'étape de validation d'un lot. */
+const TAILLE_BANDEAU = 8;
 
 interface PrecedentDocumentInfo {
     documentId:     string;
@@ -94,6 +103,8 @@ interface FileValidationState {
     errorMessage?: string;
     /** Avertissement, jamais un blocage — voir DocumentSimilaireDto (backend). */
     documentSimilaire?: DocumentSimilaireDto;
+    /** Fichier en erreur parce qu'il est DÉJÀ archivé : le document existant, affiché sous le message. */
+    documentExistant?: DocumentSimilaireDto;
     /** Absent si non pertinent. Sinon, plus petite taille de police (pt)
      *  mesurée dans le PDF converti — en dessous de 8pt, l'éditeur doit
      *  confirmer explicitement avant l'archivage (voir handleFinalize). */
@@ -135,8 +146,14 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
     // Même état "mode create/update" que PhysicalLocationsPanel — voir
     // TreeModalState là-bas, même idée ici.
     const [emplacementModal, setEmplacementModal] = useState<
-        { open: false } | { open: true; mode: 'create' } | { open: true; mode: 'update'; node: PhysicalLocationNodeDto }
+        { open: false } | { open: true; mode: 'create'; parentInitial: string | null } | { open: true; mode: 'update'; node: PhysicalLocationNodeDto; nouvelEnfant?: boolean }
     >({ open: false });
+    // Chemins existants où proposer de créer le point de stockage de ce lot (voir propositionsEmplacement.ts) et nom du
+    // dossier cible, proposé comme nom du nouveau point de stockage.
+    const [propositions, setPropositions] = useState<PropositionChemin[]>([]);
+    const [nomDossierCible, setNomDossierCible] = useState<string | null>(null);
+    // Arborescence complète des emplacements de l'UO, affichée par le sélecteur (chaque chemin avec ses enfants).
+    const [arbreEmplacements, setArbreEmplacements] = useState<PhysicalLocationNodeDto[]>([]);
     // Chemins existants (nœuds non-stockage actifs) proposés comme parent d'un nouveau point de stockage.
     const [parentsPossibles, setParentsPossibles] = useState<ParentPossible[]>([]);
     // true dès que l'utilisateur a lui-même touché au champ Emplacement : on ne présélectionne plus à sa place.
@@ -232,6 +249,30 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
             .catch(() => setEmplacements([]));
     }, [uoId, typeDocumentId, dossierId, rafraichirEmplacements]);
 
+    // Arborescence des emplacements (sélecteur) et propositions de chemin pour créer celui du lot : relues quand le
+    // dossier ou le type cible change, ou quand la liste des emplacements a été rafraîchie.
+    useEffect(() => {
+        if (uoId == null) {
+            setArbreEmplacements([]);
+            setPropositions([]);
+            setNomDossierCible(null);
+            return;
+        }
+        let annule = false;
+        Promise.all([
+            getArbreEmplacements(uoId),
+            dossierId != null ? getArbreDossiers(uoId) : Promise.resolve([]),
+        ])
+            .then(([arbre, dossiers]) => {
+                if (annule) return;
+                setArbreEmplacements(arbre);
+                setPropositions(proposerChemins(arbre, dossiers, dossierId, typeDocumentId ? Number(typeDocumentId) : null));
+                setNomDossierCible(dossiers.find(d => d.id === dossierId)?.nom ?? null);
+            })
+            .catch(() => { if (!annule) { setArbreEmplacements([]); setPropositions([]); setNomDossierCible(null); } });
+        return () => { annule = true; };
+    }, [uoId, dossierId, typeDocumentId, rafraichirEmplacements]);
+
     // ── Déclenchement automatique de l'analyse (local) ───────────────────────
     // Dès que fichier(s)/dossier ET type de document sont fournis, l'analyse
     // démarre seule — plus de bouton "Analyser" à cliquer. La signature (type +
@@ -248,6 +289,39 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
         handleStartOcr();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [importMode, step, files, typeDocumentId]);
+
+    // ── Fichier refusé car déjà archivé : on charge le document EXISTANT pour l'afficher sous le message d'erreur ──
+    // (streamPdfAAsBlob passe par l'API, donc les droits d'accès du document sont vérifiés par le serveur.)
+    const documentExistantId = fileStates[currentIdx]?.documentExistant?.documentId;
+    const [existantUrl, setExistantUrl] = useState<string | null>(null);
+    const [existantDetail, setExistantDetail] = useState<DocumentDetailDto | null>(null);
+    const [existantLoading, setExistantLoading] = useState(false);
+    useEffect(() => {
+        if (step !== 'validate' || !documentExistantId) {
+            setExistantUrl(null);
+            setExistantDetail(null);
+            return;
+        }
+        let annule = false;
+        let objectUrl: string | null = null;
+        setExistantLoading(true);
+        // Le PDF et la fiche (métadonnées réellement archivées) en parallèle ; la fiche est facultative.
+        Promise.all([
+            streamPdfAAsBlob(documentExistantId).catch(() => null),
+            getDocumentDetail(documentExistantId).catch(() => null),
+        ])
+            .then(([url, detail]) => {
+                if (annule) { if (url) URL.revokeObjectURL(url); return; }
+                objectUrl = url;
+                setExistantUrl(url);
+                setExistantDetail(detail);
+            })
+            .finally(() => { if (!annule) setExistantLoading(false); });
+        return () => {
+            annule = true;
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+        };
+    }, [step, documentExistantId]);
 
     // ── Aperçu du document actif — récupère le PDF déjà généré par l'OCR ─────
     const activeSessionId = fileStates[currentIdx]?.sessionId;
@@ -346,14 +420,20 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
         });
 
     /** "Créer" : propose d'abord les chemins déjà en place, pour y rattacher le nouveau point de stockage. */
-    const ouvrirCreationEmplacement = async () => {
+    const ouvrirCreationEmplacement = async (parentInitial?: string) => {
         if (uoId == null) return;
         try {
             setParentsPossibles(aplatirChemins(await getArbreEmplacements(uoId)));
         } catch {
             setParentsPossibles([]);   // pas d'arbre lisible : on garde la création à la racine, comme avant
         }
-        setEmplacementModal({ open: true, mode: 'create' });
+        // Sans choix explicite, le chemin le plus pertinent (dossiers voisins, sinon même type) est présélectionné.
+        setEmplacementModal({ open: true, mode: 'create', parentInitial: parentInitial ?? propositions[0]?.id ?? null });
+    };
+
+    /** « + ici » sur un chemin : modification de CETTE branche, avec le nouveau point de stockage du lot déjà ajouté. */
+    const ouvrirAjoutIci = (chemin: PhysicalLocationNodeDto) => {
+        setEmplacementModal({ open: true, mode: 'update', node: chemin, nouvelEnfant: true });
     };
 
     const ouvrirModificationEmplacement = async () => {
@@ -383,8 +463,22 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
         if (uoId == null) return;
         const actualises = await getEmplacementsDisponibles(uoId, typeDocumentId || null, dossierId);
         setEmplacements(actualises);
-        if (node.storagePoint) {
-            setPhysicalLocationId(node.id);
+        setRafraichirEmplacements(n => n + 1);   // l'arbre affiché reflète aussitôt la création/modification
+
+        // Le lot est lié au point de stockage tout juste créé : en création, le premier point de stockage du nouvel arbre
+        // (le nœud peut être un chemin enveloppant) ; en modification d'une branche, le premier point de stockage qui
+        // n'y était pas avant (les cartons existants ne sont pas touchés).
+        const idsAvant = new Set<string>();
+        if (emplacementModal.open && emplacementModal.mode === 'update') {
+            const collecter = (n: PhysicalLocationNodeDto) => { idsAvant.add(n.id); n.children.forEach(collecter); };
+            collecter(emplacementModal.node);
+        }
+        const premierNouveauStockage = (n: PhysicalLocationNodeDto): PhysicalLocationNodeDto | null =>
+            (n.storagePoint && !idsAvant.has(n.id)) ? n : n.children.map(premierNouveauStockage).find(x => x != null) ?? null;
+        const stockage = premierNouveauStockage(node);
+        if (stockage) {
+            choixEmplacementManuel.current = true;
+            setPhysicalLocationId(stockage.id);
         }
         setEmplacementModal({ open: false });
     };
@@ -417,6 +511,7 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
                 hasError:     !item.sessionId,
                 errorMessage: item.sessionId ? undefined : item.message,
                 documentSimilaire: item.documentSimilaire,
+                documentExistant: item.documentExistant,
                 policeMinPt: item.policeMinPt,
                 avertissements: item.avertissements,
             };
@@ -507,6 +602,19 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
     const goTo = (idx: number) => {
         if (idx >= 0 && idx < fileStates.length) setCurrentIdx(idx);
     };
+
+    // ── Bandeau des fichiers du lot : une seule ligne de TAILLE_BANDEAU fichiers, les flèches font défiler par pages.
+    // Le bandeau suit le fichier ouvert (autre fichier choisi, retrait d'un fichier...) mais n'impose rien quand on
+    // le fait simplement défiler pour parcourir la liste.
+    const [debutBandeau, setDebutBandeau] = useState(0);
+    useEffect(() => {
+        setDebutBandeau(d => {
+            const dernierDebut = Math.max(0, Math.floor((fileStates.length - 1) / TAILLE_BANDEAU) * TAILLE_BANDEAU);
+            if (currentIdx >= d && currentIdx < d + TAILLE_BANDEAU) return Math.min(d, dernierDebut);
+            return Math.floor(currentIdx / TAILLE_BANDEAU) * TAILLE_BANDEAU;
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [currentIdx, fileStates.length]);
 
     // ── Retirer un fichier du lot déjà analysé, avant archivage (pas de
     // suppression serveur — sa session OCR reste en cache, simplement jamais
@@ -745,32 +853,15 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
                     Emplacement physique des originaux (optionnel)
                 </label>
                 <div className="up-emplacement-choix">
-                    <select
-                        id="import-emplacement"
-                        className="form-field-input up-select"
+                    <EmplacementTreePicker
+                        arbre={arbreEmplacements}
+                        compatibles={new Set(emplacements.map(l => l.id))}
                         value={physicalLocationId}
-                        onChange={e => { choixEmplacementManuel.current = true; setPhysicalLocationId(e.target.value); }}
-                    >
-                        <option value="">— Aucun —</option>
-                        {emplacements.map(loc => {
-                            const plein = loc.capaciteMax != null && loc.nombreDocuments >= loc.capaciteMax;
-                            return (
-                                <option key={loc.id} value={loc.id} disabled={plein}>
-                                    {loc.cheminComplet}
-                                    {loc.capaciteMax != null ? ` (${loc.nombreDocuments}/${loc.capaciteMax}${plein ? ' — plein' : ''})` : ''}
-                                </option>
-                            );
-                        })}
-                    </select>
-                    <button
-                        type="button"
-                        className="up-btn-secondary"
-                        onClick={ouvrirCreationEmplacement}
-                        disabled={uoId == null}
-                        title="Créer un nouvel emplacement"
-                    >
-                        <i className="fa-solid fa-plus" /> Créer
-                    </button>
+                        onChange={id => { choixEmplacementManuel.current = true; setPhysicalLocationId(id); }}
+                        conseilleId={propositions[0]?.id ?? null}
+                        onAjouterIci={ouvrirAjoutIci}
+                        onCreerPremier={() => ouvrirCreationEmplacement()}
+                    />
                     {physicalLocationId && (
                         <button
                             type="button"
@@ -1061,8 +1152,8 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
                         <div className="progress-step">
                             <i className="fa-solid fa-spinner fa-spin" style={{ color: 'var(--accent)' }} />
                             {importMode === 'lien'
-                                ? 'Téléchargement depuis le lien puis analyse OCR en cours…'
-                                : `Analyse OCR en cours sur ${files.length} fichier${files.length > 1 ? 's' : ''}…`}
+                                ? 'Téléchargement depuis le lien puis analyse en cours…'
+                                : `Analyse en cours sur ${files.length} fichier${files.length > 1 ? 's' : ''}…`}
                         </div>
                         <div className="progress-step loading">
                             Extraction du texte · Génération des suggestions de métadonnées
@@ -1090,70 +1181,73 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
                                 )}
                             </div>
 
-                            {/* Navigation entre fichiers */}
+                            {/* Navigation entre fichiers : UNE ligne de 8 fichiers, flèches de part et d'autre pour passer
+                                aux 8 suivants / précédents — un lot de plusieurs centaines de fichiers ne repousse plus
+                                l'aperçu et les métadonnées hors de l'écran. */}
                             <div className="bulk-nav">
-                                <div className="bulk-nav-tabs">
-                                    {fileStates.map((fs, idx) => (
-                                        <button
-                                            key={fs.id}
-                                            type="button"
-                                            className={`bulk-nav-tab ${idx === currentIdx ? 'active' : ''} ${fs.hasError ? 'error' : ''}`}
-                                            onClick={() => goTo(idx)}
-                                            title={fs.nomFichier}
-                                        >
-                                            {fs.hasError
-                                                ? <i className="fa-solid fa-xmark" />
-                                                : <i className="fa-solid fa-file" />
-                                            }
-                                            <span className="bulk-nav-tab-name">
-                                                {fs.nomFichier.length > 18
-                                                    ? fs.nomFichier.slice(0, 15) + '…'
-                                                    : fs.nomFichier}
-                                            </span>
-                                            {/* Retirer du lot sans l'archiver — n'efface rien côté serveur,
-                                                juste exclu de la finalisation (voir handleFinalize). Désactivé
-                                                s'il ne reste que ce fichier — "Recommencer" existe pour tout
-                                                annuler, mais le lot ne doit jamais tomber à zéro fichier ici. */}
-                                            <span
-                                                role="button"
-                                                tabIndex={fileStates.length > 1 ? 0 : -1}
-                                                aria-disabled={fileStates.length <= 1}
-                                                className={`bulk-nav-tab-remove ${fileStates.length <= 1 ? 'disabled' : ''}`}
-                                                aria-label={`Retirer ${fs.nomFichier} du lot`}
-                                                title={fileStates.length <= 1 ? 'Le dernier fichier du lot ne peut pas être retiré — utilisez "Recommencer"' : undefined}
-                                                onClick={(e) => { e.stopPropagation(); retirerDuLotValide(idx); }}
-                                                onKeyDown={(e) => {
-                                                    if (e.key === 'Enter' || e.key === ' ') {
-                                                        e.preventDefault();
-                                                        e.stopPropagation();
-                                                        retirerDuLotValide(idx);
-                                                    }
-                                                }}
-                                            >
-                                                <i className="fa-solid fa-circle-xmark" />
-                                            </span>
-                                        </button>
-                                    ))}
-                                </div>
-
-                                <div className="bulk-nav-arrows">
+                                <div className="bulk-nav-bandeau">
                                     <button
                                         type="button"
                                         className="bulk-nav-arrow"
-                                        onClick={() => goTo(currentIdx - 1)}
-                                        disabled={currentIdx === 0}
-                                        aria-label="Fichier précédent"
+                                        onClick={() => setDebutBandeau(d => Math.max(0, d - TAILLE_BANDEAU))}
+                                        disabled={debutBandeau === 0}
+                                        aria-label="Fichiers précédents"
                                     >‹</button>
-                                    <span className="bulk-nav-counter">
-                                        {currentIdx + 1} / {fileStates.length}
-                                    </span>
+
+                                    <div className="bulk-nav-tabs">
+                                        {fileStates.slice(debutBandeau, debutBandeau + TAILLE_BANDEAU).map((fs, i) => {
+                                            const idx = debutBandeau + i;
+                                            return (
+                                                <button
+                                                    key={fs.id}
+                                                    type="button"
+                                                    className={`bulk-nav-tab ${idx === currentIdx ? 'active' : ''} ${fs.hasError ? 'error' : ''}`}
+                                                    onClick={() => goTo(idx)}
+                                                    title={fs.nomFichier}
+                                                >
+                                                    {fs.hasError
+                                                        ? <i className="fa-solid fa-xmark" />
+                                                        : <i className="fa-solid fa-file" />
+                                                    }
+                                                    <span className="bulk-nav-tab-name">{fs.nomFichier}</span>
+                                                    {/* Retirer du lot sans l'archiver — n'efface rien côté serveur,
+                                                        juste exclu de la finalisation (voir handleFinalize). Désactivé
+                                                        s'il ne reste que ce fichier — "Recommencer" existe pour tout
+                                                        annuler, mais le lot ne doit jamais tomber à zéro fichier ici. */}
+                                                    <span
+                                                        role="button"
+                                                        tabIndex={fileStates.length > 1 ? 0 : -1}
+                                                        aria-disabled={fileStates.length <= 1}
+                                                        className={`bulk-nav-tab-remove ${fileStates.length <= 1 ? 'disabled' : ''}`}
+                                                        aria-label={`Retirer ${fs.nomFichier} du lot`}
+                                                        title={fileStates.length <= 1 ? 'Le dernier fichier du lot ne peut pas être retiré — utilisez "Recommencer"' : undefined}
+                                                        onClick={(e) => { e.stopPropagation(); retirerDuLotValide(idx); }}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === 'Enter' || e.key === ' ') {
+                                                                e.preventDefault();
+                                                                e.stopPropagation();
+                                                                retirerDuLotValide(idx);
+                                                            }
+                                                        }}
+                                                    >
+                                                        <i className="fa-solid fa-circle-xmark" />
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+
                                     <button
                                         type="button"
                                         className="bulk-nav-arrow"
-                                        onClick={() => goTo(currentIdx + 1)}
-                                        disabled={currentIdx === fileStates.length - 1}
-                                        aria-label="Fichier suivant"
+                                        onClick={() => setDebutBandeau(d => Math.min(d + TAILLE_BANDEAU, Math.floor((fileStates.length - 1) / TAILLE_BANDEAU) * TAILLE_BANDEAU))}
+                                        disabled={debutBandeau + TAILLE_BANDEAU >= fileStates.length}
+                                        aria-label="Fichiers suivants"
                                     >›</button>
+                                </div>
+                                <div className="bulk-nav-compteur">
+                                    Fichiers {debutBandeau + 1} à {Math.min(debutBandeau + TAILLE_BANDEAU, fileStates.length)} sur {fileStates.length}
+                                    {' · '}ouvert : n° {currentIdx + 1}
                                 </div>
                             </div>
                         </>
@@ -1161,10 +1255,62 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
 
                     {/* Panneau du fichier courant */}
                     {fileStates[currentIdx].hasError ? (
-                        <div className="up-alert up-alert-error">
-                            <i className="fa-solid fa-triangle-exclamation" style={{ marginRight: '0.5rem' }} />
-                            {fileStates[currentIdx].errorMessage ?? 'Erreur OCR — ce fichier sera ignoré.'}
+                        <>
+                        {/* Message compact, sur une ligne (le nom du fichier est déjà dans la pastille ; le survol donne le texte complet). */}
+                        <div className="up-alert up-alert-error up-alert-compact"
+                             title={fileStates[currentIdx].errorMessage ?? undefined}>
+                            <i className="fa-solid fa-triangle-exclamation" />
+                            <span>
+                                {(fileStates[currentIdx].errorMessage ?? 'Erreur OCR — ce fichier sera ignoré.')
+                                    .replace(`${fileStates[currentIdx].nomFichier} — `, '')}
+                            </span>
                         </div>
+                        {fileStates[currentIdx].documentExistant && (
+                            // Même mise en page que les autres fichiers : le document à gauche, sa fiche à droite
+                            // (lecture seule, les métadonnées vides ne sont pas affichées).
+                            <div className="import-validate-split">
+                                <div className="import-preview-pane">
+                                    {existantLoading ? (
+                                        <div className="import-preview-loading">
+                                            <i className="fa-solid fa-spinner fa-spin" />
+                                            <span>Chargement du document archivé…</span>
+                                        </div>
+                                    ) : existantUrl ? (
+                                        <PdfViewer url={existantUrl} className="import-preview-iframe" compact />
+                                    ) : (
+                                        <div className="import-preview-loading">
+                                            <i className="fa-solid fa-file-circle-question" />
+                                            <span>Aperçu indisponible</span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="bulk-meta-panel">
+                                    <div className="bulk-meta-header">
+                                        <i className="fa-solid fa-box-archive" style={{ color: 'var(--accent)' }} />
+                                        <span className="bulk-meta-filename">{fileStates[currentIdx].documentExistant!.titre}</span>
+                                    </div>
+                                    <div className="meta-fields">
+                                        <p className="meta-fields-title">Document déjà archivé — informations enregistrées :</p>
+                                        {[
+                                            ['Type de document', existantDetail?.typeDocumentNom],
+                                            ['Archivé le', existantDetail?.createAt ? new Date(existantDetail.createAt).toLocaleDateString('fr-FR') : null],
+                                            ['Dossier', existantDetail?.dossierCheminComplet],
+                                            ['Emplacement physique', existantDetail?.physicalLocationPath],
+                                            ...(existantDetail?.metaData ?? []).map(m => [m.typeValeur, m.valeur] as [string | null, string | null]),
+                                        ]
+                                            .filter(([, valeur]) => valeur != null && String(valeur).trim() !== '')
+                                            .map(([libelle, valeur], i) => (
+                                                <div className="doublon-champ" key={`${libelle}-${i}`}>
+                                                    <span className="doublon-champ-libelle">{libelle}</span>
+                                                    <span className="doublon-champ-valeur">{valeur}</span>
+                                                </div>
+                                            ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                        </>
                     ) : (
                         <>
                         {fileStates[currentIdx].avertissements?.map((msg, i) => (
@@ -1217,7 +1363,7 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
                                         <span>Chargement de l'aperçu…</span>
                                     </div>
                                 ) : previewUrl ? (
-                                    <PdfViewer url={previewUrl} className="import-preview-iframe" />
+                                    <PdfViewer url={previewUrl} className="import-preview-iframe" compact />
                                 ) : (
                                     <div className="import-preview-loading">
                                         <i className="fa-solid fa-file-circle-question" />
@@ -1232,11 +1378,6 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
                                     <span className="bulk-meta-filename">
                                         {fileStates[currentIdx].nomFichier}
                                     </span>
-                                    {Object.values(fileStates[currentIdx].prefilled).some(Boolean) && (
-                                        <span className="bulk-meta-ocr-badge">
-                                            <i className="fa-solid fa-wand-magic-sparkles" /> OCR
-                                        </span>
-                                    )}
                                 </div>
 
                                 <div className="meta-fields">
@@ -1319,7 +1460,14 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
                     parentId={emplacementModal.mode === 'create' ? null : undefined}
                     parentChoices={emplacementModal.mode === 'create' ? parentsPossibles : undefined}
                     contrainteParDefaut={{ typeDocumentId: typeDocumentId ? Number(typeDocumentId) : null, dossierId }}
+                    parentInitial={emplacementModal.mode === 'create' ? emplacementModal.parentInitial : undefined}
+                    nomParDefaut={emplacementModal.mode === 'create' ? (nomDossierCible ?? selectedType?.nom ?? undefined) : undefined}
                     existingNode={emplacementModal.mode === 'update' ? emplacementModal.node : undefined}
+                    existingEstRacine={emplacementModal.mode === 'update' && arbreEmplacements.some(n => n.id === emplacementModal.node.id)}
+                    nouvelEnfant={emplacementModal.mode === 'update' && emplacementModal.nouvelEnfant
+                        ? { nom: nomDossierCible ?? selectedType?.nom ?? undefined,
+                            contrainte: { typeDocumentId: typeDocumentId ? Number(typeDocumentId) : null, dossierId } }
+                        : undefined}
                     onSaved={handleEmplacementSaved}
                 />
             )}

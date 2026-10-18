@@ -526,3 +526,176 @@ select.tbo-constraint-field {
     flex-wrap: wrap;
     gap: 0.3rem;
 }
+
+/* ── Saisie de la capacité maximale (CapaciteModal) : le nombre est grand et centré ── */
+.pl-capacite-form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.9rem;
+    text-align: center;
+}
+
+.pl-capacite-libelle {
+    display: block;
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+.pl-capacite-detail {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.9rem;
+    opacity: 0.75;
+}
+
+.pl-form input.pl-capacite-input,
+.pl-capacite-input {
+    width: 14rem;
+    max-width: 100%;
+    padding: 0.4rem 0.6rem;
+    font-size: 1.7rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    border-radius: 12px;
+    -moz-appearance: textfield;          /* pas de petites flèches : le nombre reste centré */
+}
+
+.pl-capacite-input::-webkit-outer-spin-button,
+.pl-capacite-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.pl-capacite-erreur {
+    margin: 0;
+    text-align: center;
+    font-size: 0.8rem;
+    color: #c0392b;
+}
+
+.pl-capacite-actions {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+}
+
+/* ── Détails d'un emplacement (EmplacementDetailsModal) ── */
+.ed-details {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    min-width: min(460px, 80vw);
+    font-size: 0.85rem;
+}
+
+.ed-details p,
+.ed-details li,
+.ed-details span:not(.pl-type-tag):not(.pl-status-tag) {
+    font-size: 0.85rem;
+}
+
+.ed-details h4 {
+    margin: 0 0 0.3rem;
+    font-size: 0.95rem;
+    color: var(--dark-choc, #1d2769);
+}
+
+.ed-type {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.ed-lignee,
+.ed-enfants {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ed-lignee li {
+    padding: 0.2rem 0;
+    color: #4b5565;
+}
+
+.ed-lignee li i,
+.ed-enfants li i {
+    color: var(--accent, #06aefd);
+    margin-right: 0.3rem;
+}
+
+.ed-lignee-courant {
+    font-weight: 700;
+    color: var(--dark-choc, #1d2769) !important;
+}
+
+.ed-enfants li {
+    padding: 0.25rem 0;
+}
+
+.ed-enfant-info,
+.ed-note {
+    font-size: 0.8rem !important;
+    color: #5b6472;
+}
+
+.ed-note {
+    margin-top: 0.4rem;
+}
+
+.ed-capacite {
+    margin: 0.2rem 0 0.5rem;
+}
+
+.ed-capacite-nombre {
+    font-size: 1.15rem !important;
+    font-weight: 700;
+    color: var(--dark-choc, #1d2769);
+}
+
+.ed-capacite-sur {
+    font-size: 0.85rem !important;
+    font-weight: 500;
+    color: #5b6472;
+}
+
+.ed-capacite-unite {
+    font-size: 0.85rem;
+    color: #5b6472;
+}
+
+.ed-jauge {
+    height: 8px;
+    border-radius: 6px;
+    background: #e5e8ee;
+    overflow: hidden;
+}
+
+.ed-jauge-remplie {
+    height: 100%;
+    background: var(--accent, #06aefd);
+    border-radius: 6px;
+}
+
+.ed-jauge-remplie.plein {
+    background: #c0392b;
+}
+
+.ed-actions {
+    display: flex;
+    justify-content: center;
+}
+
+/* Détails à plat : position « A / B / C » et lignes d'information */
+.ed-ligne {
+    margin: 0.15rem 0;
+    line-height: 1.5;
+    word-break: break-word;
+}
+
+.ed-sep {
+    color: var(--accent, #06aefd);
+    font-weight: 700;
+}

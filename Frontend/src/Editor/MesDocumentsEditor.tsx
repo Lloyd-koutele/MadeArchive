@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { positionSousElement } from '../components/ancrageMenu';
@@ -421,6 +422,36 @@ function MesDocumentsEditor({
         setView('list');
         loadDocuments(folder, 1);
     };
+
+    // ── Dossier de type ouvert dans l'adresse (?typeDoc=12) : survit au rafraîchissement, au détour par un autre onglet
+    // et à « page précédente » (même principe que la position dans DossiersPanel).
+    const [paramsUrl, setParamsUrl] = useSearchParams();
+    const typeDocUrl = paramsUrl.get('typeDoc');
+    const typeDocCourant = activeFolder?.typeDocumentId ?? null;
+
+    // État → adresse
+    useEffect(() => {
+        const voulu = typeDocCourant != null ? String(typeDocCourant) : null;
+        if (voulu === typeDocUrl) return;
+        // Au premier rendu avec un type dans l'adresse, la liste des dossiers n'est pas encore chargée : on attend.
+        if (activeFolder == null && typeDocUrl != null && folders.length === 0) return;
+        setParamsUrl(prec => {
+            const n = new URLSearchParams(prec);
+            if (voulu != null) n.set('typeDoc', voulu); else n.delete('typeDoc');
+            return n;
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [typeDocCourant]);
+
+    // Adresse → état
+    useEffect(() => {
+        const cible = typeDocUrl != null ? Number(typeDocUrl) : null;
+        if (cible === typeDocCourant) return;
+        if (cible == null || Number.isNaN(cible)) { backToFolders(); return; }
+        const dossier = folders.find(f => f.typeDocumentId === cible);
+        if (dossier) openFolder(dossier);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [typeDocUrl, folders]);
 
     const backToFolders = () => {
         setView('folders');
@@ -1549,7 +1580,13 @@ function MesDocumentsEditor({
                         onGenererAttestation={handleGenererAttestation}
                         attestationUrl={attestationUrl}
                         attestationLoading={attestationLoading}
-                        onEmplacementChange={setDetail}
+                        onEmplacementChange={(d) => {
+                            // Reclassement / déplacement : la fiche ouverte ET les listes derrière elle (dossiers par type et leurs
+                            // compteurs, documents du dossier ouvert) sont rechargées tout de suite.
+                            setDetail(d);
+                            loadFolders();
+                            if (activeFolder) loadDocuments(activeFolder, listPage, searchQuery);
+                        }}
                         demarrerEditionMeta={metaEditAuto}
                         onEditionMetaDemarree={() => setMetaEditAuto(false)}
                     />

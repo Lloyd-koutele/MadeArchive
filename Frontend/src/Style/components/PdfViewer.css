@@ -130,6 +130,24 @@
     flex: 1;
     display: flex;
     min-height: 0;
+    position: relative;
+}
+
+/* Mode sobre : contrôle de zoom flottant à la place de la barre d'outils */
+.pdfv-zoom-flottant {
+    position: absolute;
+    top: 0.6rem;
+    right: 1.4rem;
+    z-index: 2;
+    padding: 0.1rem 0.35rem;
+    border-radius: 999px;
+    background: rgba(var(--dark-choc-rgb, 29, 39, 105), 0.88);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.pdfv-zoom-flottant .pdfv-btn {
+    width: 1.7rem;
+    height: 1.7rem;
 }
 
 .pdfv-sidebar {
@@ -185,7 +203,7 @@
     overflow: auto;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: safe center;   /* page plus large que la zone (zoom) : reste atteignable à gauche */
     gap: 1rem;
     padding: 1rem;
     background: #6b6b6b;

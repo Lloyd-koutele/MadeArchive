@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import type { PDFDocumentProxy, PDFPageProxy, PageViewport, RenderTask, TextLayer } from 'pdfjs-dist';
 // ?url : Vite renvoie l'URL finale du fichier (copié tel quel dans le build)
@@ -18,7 +18,13 @@ interface PdfViewerProps {
     /** blob: URL (ou toute URL chargeable par pdf.js) du PDF à afficher. null = rien à afficher. */
     url: string | null;
     className?: string;
+    /** Mode sobre : pas de barre d'outils bleue (sommaire, pages, recherche), seulement un petit contrôle de zoom
+     *  flottant. Le zoom au pincement du pavé tactile fonctionne dans les deux modes. */
+    compact?: boolean;
 }
+
+const ZOOM_MIN = 0.25;
+const ZOOM_MAX = 4;
 
 /**
  * Lecteur PDF maison, volontairement minimal — juste ce qu'il faut pour LIRE
@@ -45,7 +51,7 @@ interface PdfViewerProps {
  * Remplace tel quel n'importe quel `<iframe className="pdf-viewer-iframe">`
  * existant — mêmes conventions de dimensionnement (100% du conteneur parent).
  */
-function PdfViewer({ url, className }: PdfViewerProps) {
+function PdfViewer({ url, className, compact = false }: PdfViewerProps) {
     const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
     const [numPages, setNumPages] = useState(0);
     // Page "courante" affichée dans la barre d'outils — reflète la page la
@@ -90,6 +96,74 @@ function PdfViewer({ url, className }: PdfViewerProps) {
     // canvas, rendue/re-rendue en même temps (même échelle, voir rendrePage).
     const textLayerRefs = useRef<Map<number, HTMLDivElement>>(new Map());
     const textLayerInstancesRef = useRef<Map<number, TextLayer>>(new Map());
+
+    // ── Zoom au pincement (pavé tactile) et ctrl + molette ────────────────────
+    // Sur un pavé tactile, le navigateur traduit le pincement à deux doigts en événements « wheel » avec ctrlKey
+    // (Firefox, Chrome) ou en événements « gesture » (Safari). Sans interception, c'est toute la page qui zoomerait.
+    // On les capte donc sur le lecteur seul (écouteur non passif pour pouvoir appeler preventDefault) et on les
+    // convertit en zoom du document, centré sur la position du curseur.
+    const zoomCourantRef = useRef(1);       // zoom effectif le plus récent (manuel ou ajusté)
+    const echelleValideeRef = useRef(1);    // échelle réellement appliquée à la mise en page
+    const ancrageRef = useRef<{ ux: number; uy: number; cx: number; cy: number } | null>(null);
+
+    useEffect(() => {
+        zoomCourantRef.current = zoomManuel ?? echelle;
+        echelleValideeRef.current = echelle;
+    }, [zoomManuel, echelle]);
+
+    const appliquerZoom = useCallback((nouveau: number, clientX: number, clientY: number) => {
+        const conteneur = containerRef.current;
+        if (!conteneur) return;
+        const cible = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, nouveau));
+        if (Math.abs(cible - zoomCourantRef.current) < 0.001) return;
+        // Point du document sous le curseur, en unités d'échelle 1 : il doit rester sous le curseur après le zoom.
+        const rect = conteneur.getBoundingClientRect();
+        const cx = clientX - rect.left;
+        const cy = clientY - rect.top;
+        const base = echelleValideeRef.current || 1;
+        ancrageRef.current = { ux: (conteneur.scrollLeft + cx) / base, uy: (conteneur.scrollTop + cy) / base, cx, cy };
+        zoomCourantRef.current = cible;
+        setZoomManuel(cible);
+    }, []);
+
+    useEffect(() => {
+        const conteneur = containerRef.current;
+        if (!conteneur) return;
+
+        const surMolette = (e: WheelEvent) => {
+            if (!e.ctrlKey && !e.metaKey) return;   // défilement normal : on n'y touche pas
+            e.preventDefault();
+            appliquerZoom(zoomCourantRef.current * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+        };
+
+        // Safari : le pincement arrive en événements propriétaires gesturestart/gesturechange.
+        let zoomAuDebutDuGeste = 1;
+        const surDebutGeste = (e: Event) => { e.preventDefault(); zoomAuDebutDuGeste = zoomCourantRef.current; };
+        const surGeste = (e: Event) => {
+            e.preventDefault();
+            const g = e as Event & { scale: number; clientX: number; clientY: number };
+            appliquerZoom(zoomAuDebutDuGeste * g.scale, g.clientX, g.clientY);
+        };
+
+        conteneur.addEventListener('wheel', surMolette, { passive: false });
+        conteneur.addEventListener('gesturestart', surDebutGeste);
+        conteneur.addEventListener('gesturechange', surGeste);
+        return () => {
+            conteneur.removeEventListener('wheel', surMolette);
+            conteneur.removeEventListener('gesturestart', surDebutGeste);
+            conteneur.removeEventListener('gesturechange', surGeste);
+        };
+    }, [appliquerZoom]);
+
+    // Une fois la nouvelle échelle appliquée à la mise en page, on remet le point ancré sous le curseur.
+    useLayoutEffect(() => {
+        const ancrage = ancrageRef.current;
+        const conteneur = containerRef.current;
+        if (!ancrage || !conteneur) return;
+        conteneur.scrollLeft = ancrage.ux * echelle - ancrage.cx;
+        conteneur.scrollTop = ancrage.uy * echelle - ancrage.cy;
+        ancrageRef.current = null;
+    }, [echelle]);
 
     // ── Chargement du document ──────────────────────────────────────────────
     useEffect(() => {
@@ -150,7 +224,7 @@ function PdfViewer({ url, className }: PdfViewerProps) {
         const recalculer = () => {
             if (!containerRef.current) return;
             const largeurDisponible = containerRef.current.clientWidth - 32; // padding du conteneur
-            setEchelle(zoomManuel ?? Math.max(0.25, largeurDisponible / tailleBase.width));
+            setEchelle(zoomManuel ?? Math.max(ZOOM_MIN, largeurDisponible / tailleBase.width));
         };
         recalculer();
         if (zoomManuel != null) return; // zoom explicite : ne bouge pas tout seul
@@ -381,9 +455,31 @@ function PdfViewer({ url, className }: PdfViewerProps) {
 
     const zoomActuel = zoomManuel ?? null;
 
+    const controleZoom = (
+            <div className="pdfv-zoom">
+                <button
+                    type="button"
+                    className="pdfv-btn"
+                    onClick={() => setZoomManuel(z => Math.max(ZOOM_MIN, (z ?? echelle) - 0.15))}
+                    aria-label="Zoom arrière"
+                >
+                    <i className="fa-solid fa-magnifying-glass-minus" />
+                </button>
+                <span className="pdfv-zoom-value">{zoomActuel ? `${Math.round(zoomActuel * 100)}%` : 'Ajusté'}</span>
+                <button
+                    type="button"
+                    className="pdfv-btn"
+                    onClick={() => setZoomManuel(z => Math.min(ZOOM_MAX, (z ?? echelle) + 0.15))}
+                    aria-label="Zoom avant"
+                >
+                    <i className="fa-solid fa-magnifying-glass-plus" />
+                </button>
+            </div>
+    );
+
     return (
         <div className={`pdfv-wrapper ${className ?? ''}`}>
-            <div className="pdfv-toolbar">
+            {!compact && <div className="pdfv-toolbar">
                 <button
                     type="button"
                     className={`pdfv-btn ${sidebarOuvert ? 'active' : ''}`}
@@ -441,28 +537,11 @@ function PdfViewer({ url, className }: PdfViewerProps) {
                     </button>
                 </form>
 
-                <div className="pdfv-zoom">
-                    <button
-                        type="button"
-                        className="pdfv-btn"
-                        onClick={() => setZoomManuel(z => Math.max(0.25, (z ?? echelle) - 0.15))}
-                        aria-label="Zoom arrière"
-                    >
-                        <i className="fa-solid fa-magnifying-glass-minus" />
-                    </button>
-                    <span className="pdfv-zoom-value">{zoomActuel ? `${Math.round(zoomActuel * 100)}%` : 'Ajusté'}</span>
-                    <button
-                        type="button"
-                        className="pdfv-btn"
-                        onClick={() => setZoomManuel(z => Math.min(4, (z ?? echelle) + 0.15))}
-                        aria-label="Zoom avant"
-                    >
-                        <i className="fa-solid fa-magnifying-glass-plus" />
-                    </button>
-                </div>
-            </div>
+                {controleZoom}
+            </div>}
 
             <div className="pdfv-body">
+                {compact && <div className="pdfv-zoom-flottant">{controleZoom}</div>}
                 {sidebarOuvert && (
                     <div className="pdfv-sidebar">
                         {outlineLoading ? (

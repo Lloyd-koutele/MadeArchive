@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import Modal from '../Page/Modal';
 import DeplacerDossierModal from './DeplacerDossierModal';
-import { getDocumentDetail, reclasserDocument } from '../services/document/DocumentService';
+import PdfViewer from './PdfViewer';
+import { getDocumentDetail, reclasserDocument, streamPdfAAsBlob } from '../services/document/DocumentService';
 import type { DocumentDetailDto, DocumentListItemDto, ReclassementRequest } from '../services/document/DocumentService';
 import { getTypeDocumentsByUOEditor } from '../services/document/TypedocumentService';
 import type { TypeDocumentDto } from '../services/document/TypedocumentService';
@@ -133,6 +134,17 @@ function ChangerTypeModal({ detail, uoId, saving, onClose, onSubmit }: ModalProp
     const [types, setTypes] = useState<TypeDocumentDto[]>([]);
     const [typeId, setTypeId] = useState<number>(detail.typeDocumentId);
     const [valeurs, setValeurs] = useState<Record<string, string>>({});
+    // Aperçu du document (moitié gauche) : on garde le document sous les yeux pendant qu'on remplit les champs du nouveau type.
+    const [apercuUrl, setApercuUrl] = useState<string | null>(null);
+
+    useEffect(() => {
+        let annule = false;
+        let url: string | null = null;
+        streamPdfAAsBlob(detail.documentId)
+            .then(u => { if (annule) URL.revokeObjectURL(u); else { url = u; setApercuUrl(u); } })
+            .catch(() => { /* aperçu indisponible : le formulaire reste utilisable */ });
+        return () => { annule = true; if (url) URL.revokeObjectURL(url); };
+    }, [detail.documentId]);
 
     const typeChoisi = types.find(t => t.id === typeId);
     const typeChange = typeId !== detail.typeDocumentId;
@@ -175,47 +187,52 @@ function ChangerTypeModal({ detail, uoId, saving, onClose, onSubmit }: ModalProp
         : null;
 
     return (
-        <Modal isOpen onClose={onClose} title="Changer le type de document" size="medium">
-            <form className="reclasser-form" onSubmit={e => {
-                e.preventDefault();
-                onSubmit({ typeDocumentId: typeId, metaData: Object.entries(valeurs).map(([nom, valeur]) => ({ nom, valeur })) });
-            }}>
-                <div className="form-field">
-                    <label className="form-field-label" htmlFor="reclasser-type">Type de document</label>
-                    <select id="reclasser-type" className="form-field-input up-select" value={typeId}
-                        onChange={e => setTypeId(Number(e.target.value))}>
-                        {types.map(t => <option key={t.id} value={t.id}>{t.nom}</option>)}
-                    </select>
+        <Modal isOpen onClose={onClose} title="Changer le type de document" size="large">
+            <div className="reclasser-split">
+                <div className="reclasser-apercu">
+                    <PdfViewer url={apercuUrl} compact />
                 </div>
+                <form className="reclasser-form reclasser-form-split" onSubmit={e => {
+                    e.preventDefault();
+                    onSubmit({ typeDocumentId: typeId, metaData: Object.entries(valeurs).map(([nom, valeur]) => ({ nom, valeur })) });
+                }}>
+                    <div className="form-field">
+                        <label className="form-field-label" htmlFor="reclasser-type">Type de document</label>
+                        <select id="reclasser-type" className="form-field-input up-select" value={typeId}
+                            onChange={e => setTypeId(Number(e.target.value))}>
+                            {types.map(t => <option key={t.id} value={t.id}>{t.nom}</option>)}
+                        </select>
+                    </div>
 
-                {typeChange && typeChoisi && (
-                    <>
-                        {typeChoisi.metaData.map(def => (
-                            <div className="form-field" key={def.nom}>
-                                <label className="form-field-label" htmlFor={`reclasser-meta-${def.nom}`}>
-                                    {def.nom}{def.obligatoire ? ' *' : ''}
-                                </label>
-                                <input id={`reclasser-meta-${def.nom}`} className="form-field-input" value={valeurs[def.nom] ?? ''}
-                                    required={!!def.obligatoire}
-                                    onChange={e => setValeurs(v => ({ ...v, [def.nom]: e.target.value }))} />
-                            </div>
-                        ))}
-                        {nonReprises.length > 0 && (
+                    {typeChange && typeChoisi && (
+                        <>
+                            {typeChoisi.metaData.map(def => (
+                                <div className="form-field" key={def.nom}>
+                                    <label className="form-field-label" htmlFor={`reclasser-meta-${def.nom}`}>
+                                        {def.nom}{def.obligatoire ? ' *' : ''}
+                                    </label>
+                                    <input id={`reclasser-meta-${def.nom}`} className="form-field-input" value={valeurs[def.nom] ?? ''}
+                                        required={!!def.obligatoire}
+                                        onChange={e => setValeurs(v => ({ ...v, [def.nom]: e.target.value }))} />
+                                </div>
+                            ))}
+                            {nonReprises.length > 0 && (
+                                <p className="reclasser-note">
+                                    Valeurs de l'ancien type sans champ équivalent (retirées de la fiche, conservées dans le journal) :{' '}
+                                    {nonReprises.join(' ; ')}
+                                </p>
+                            )}
                             <p className="reclasser-note">
-                                Valeurs de l'ancien type sans champ équivalent (retirées de la fiche, conservées dans le journal) :{' '}
-                                {nonReprises.join(' ; ')}
+                                Nouvelle échéance de conservation : <strong>{nouvelleEcheance}</strong> (depuis la date d'archivage).
                             </p>
-                        )}
-                        <p className="reclasser-note">
-                            Nouvelle échéance de conservation : <strong>{nouvelleEcheance}</strong> (depuis la date d'archivage).
-                        </p>
-                    </>
-                )}
+                        </>
+                    )}
 
-                <button type="submit" className="form-submit-btn" disabled={saving || !typeChange}>
-                    {saving ? 'Enregistrement…' : 'Changer le type'}
-                </button>
-            </form>
+                    <button type="submit" className="form-submit-btn" disabled={saving || !typeChange}>
+                        {saving ? 'Enregistrement…' : 'Changer le type'}
+                    </button>
+                </form>
+            </div>
         </Modal>
     );
 }

@@ -802,6 +802,8 @@ export interface OcrPreviewItemDto {
     policeMinPt?:        number;
     /** Avertissements du contrôle du type réel du fichier : l'éditeur assume l'archivage tel quel. */
     avertissements?:     string[];
+    /** Fichier refusé car DÉJÀ archivé dans l'unité : le document existant, affichable (absent s'il est privé et inaccessible). */
+    documentExistant?:   DocumentSimilaireDto;
 }
 
 export interface BulkOcrPreviewResponseDto {
