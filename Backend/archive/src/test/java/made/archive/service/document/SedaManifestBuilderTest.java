@@ -42,7 +42,7 @@ class SedaManifestBuilderTest
         UUID id = UUID.randomUUID();
         DocumentExportRow row = new DocumentExportRow(id, titre, "k", TypeAccess.PUBLIC, DocumentStatus.ACTIVE,
             LocalDateTime.of(2026, 1, 15, 10, 0), 1L, "UO", typeNom, null, dossierId, noeudId,
-            SHA, SHA, null, null, null, null, annees, sort);
+            SHA, SHA, null, null, null, null, annees, sort, null);
         return new Entree(row, SHA, 1234, "content/" + id + ".pdf", cheminUO, metas);
     }
 

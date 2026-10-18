@@ -135,6 +135,9 @@ class DocumentExportIntegrationTest
     @Autowired private RoleRepository roleRepository;
     @Autowired private TypeDocumentRepository typeDocumentRepository;
     @Autowired private GroupeAccessRepository groupeAccessRepository;
+    @Autowired private made.archive.repository.DossierRepository dossierRepository;
+    @Autowired private made.archive.repository.PhysicalLocationRepository physicalLocationRepository;
+    @Autowired private made.archive.repository.PlanClassementNoeudRepository planClassementNoeudRepository;
     @Autowired private DocumentExportService documentExportService;
     @Autowired private UniteOrganisationnelleService uniteOrganisationnelleServiceMock;
 
@@ -228,7 +231,71 @@ class DocumentExportIntegrationTest
         assertThat(sans.pkiSignature()).isNull();
     }
 
+    @Test
+    void lesRequetesDExportRemontentLaLigneeDesDossiersEtDeLEmplacementPhysique()
+    {
+        UniteOrganisationnelle uo = uoRepository.save(nouvelleUo("UO-Lignee"));
+        Role roleAdmin = roleRepository.save(new Role(null, Role_Name.ADMIN));
+        User admin = userRepository.save(nouvelUtilisateur("lignee@test.local", roleAdmin));
+        TypeDocument type = typeDocumentRepository.save(nouveauTypeDocument(uo, admin));
+
+        // Dossiers imbriqués : Année 2025 - 2026 > DGI > M1
+        made.archive.entite.Dossier annee = dossierRepository.save(nouveauDossier("Année 2025 - 2026", null, uo, admin));
+        made.archive.entite.Dossier dgi = dossierRepository.save(nouveauDossier("DGI", annee, uo, admin));
+        made.archive.entite.Dossier m1 = dossierRepository.save(nouveauDossier("M1", dgi, uo, admin));
+
+        // Emplacement physique : Bâtiment A > Carton A
+        made.archive.entite.PhysicalLocation batiment = physicalLocationRepository.save(nouvelEmplacement("Bâtiment A", null, uo, admin));
+        made.archive.entite.PhysicalLocation carton = physicalLocationRepository.save(nouvelEmplacement("Carton A", batiment, uo, admin));
+
+        Document doc = nouveauDocument("Bulletin", TypeAccess.PUBLIC, uo, type, admin, null, DocumentStatus.ACTIVE);
+        doc.setDossier(m1);
+        doc.setPhysicalLocation(carton);
+        final Document saved = documentRepository.save(doc);
+
+        made.archive.dto.DocumentExportRow row = documentRepository.findAllByIdPourExport(List.of(saved.getId())).get(0);
+        assertThat(row.dossierId()).isEqualTo(m1.getId());
+        assertThat(row.physicalLocationId()).isEqualTo(carton.getId());
+
+        // Projections plates utilisées pour reconstruire les chemins complets (hors session Hibernate).
+        List<Object[]> dossiers = dossierRepository.findDossiersPourExport(List.of(uo.getId()));
+        assertThat(dossiers).extracting(r -> (String) r[1]).contains("Année 2025 - 2026", "DGI", "M1");
+        assertThat(dossiers.stream().filter(r -> r[0].equals(m1.getId())).findFirst().orElseThrow()[2]).isEqualTo(dgi.getId());
+
+        List<Object[]> emplacements = physicalLocationRepository.findEmplacementsPourExport(List.of(uo.getId()));
+        assertThat(emplacements).extracting(r -> (String) r[1]).contains("Bâtiment A", "Carton A");
+        assertThat(emplacements.stream().filter(r -> r[0].equals(carton.getId())).findFirst().orElseThrow()[2]).isEqualTo(batiment.getId());
+
+        // Le plan de classement répond aussi (aucun nœud ici : la requête doit simplement s'exécuter).
+        assertThat(planClassementNoeudRepository.findNoeudsPourExport(List.of(uo.getId()))).isEmpty();
+    }
+
     // ── Fixtures ─────────────────────────────────────────────────────────
+
+    private made.archive.entite.Dossier nouveauDossier(String nom, made.archive.entite.Dossier parent,
+                                                       UniteOrganisationnelle uo, User createur)
+    {
+        made.archive.entite.Dossier d = new made.archive.entite.Dossier();
+        d.setNom(nom);
+        d.setParent(parent);
+        d.setUniteOrganisationnelle(uo);
+        d.setCreePar(createur);
+        d.setCreateAt(LocalDateTime.now());
+        return d;
+    }
+
+    private made.archive.entite.PhysicalLocation nouvelEmplacement(String nom, made.archive.entite.PhysicalLocation parent,
+                                                                   UniteOrganisationnelle uo, User createur)
+    {
+        made.archive.entite.PhysicalLocation l = new made.archive.entite.PhysicalLocation();
+        l.setName(nom);
+        l.setParent(parent);
+        l.setUniteOrganisationnelle(uo);
+        l.setCreatedBy(createur);
+        l.setStoragePoint(parent != null);
+        if (parent != null) l.setCapaciteMax(100);
+        return l;
+    }
 
     private UniteOrganisationnelle nouvelleUo(String nom)
     {

@@ -29,4 +29,8 @@ public interface PhysicalLocationRepository extends JpaRepository<PhysicalLocati
 
     /** Un emplacement n'accepte que l'un de ces dossiers — ils ne peuvent pas être supprimés. */
     boolean existsByDossierIdIn(java.util.Collection<Long> dossierIds);
+
+    /** [id, nom, parentId] de tous les emplacements des UO données — projection plate pour l'export (hors session). */
+    @org.springframework.data.jpa.repository.Query("SELECT l.id, l.name, l.parent.id FROM PhysicalLocation l WHERE l.uniteOrganisationnelle.id IN :uoIds")
+    java.util.List<Object[]> findEmplacementsPourExport(@org.springframework.data.repository.query.Param("uoIds") java.util.Collection<Long> uoIds);
 }

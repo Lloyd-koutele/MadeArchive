@@ -44,5 +44,7 @@ public record DocumentExportRow(
     Instant horodatageDate,
     LocalDate retentionUntil,
     Long retentionYears,
-    SortFinal sortFinal
+    SortFinal sortFinal,
+    /** Emplacement physique des originaux (null : aucun) — sert au manifeste. */
+    UUID physicalLocationId
 ) {}

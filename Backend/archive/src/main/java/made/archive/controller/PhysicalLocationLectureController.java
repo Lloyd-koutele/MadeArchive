@@ -61,6 +61,26 @@ public class PhysicalLocationLectureController
         }
     }
 
+    /** Ce que contient réellement un emplacement (total, par type de document, par dossier) — fenêtre « Détails ». */
+    @Secured("ROLE_EDITOR")
+    @GetMapping("/{id}/contenu")
+    public ResponseEntity<?> getContenu(@PathVariable UUID id,
+                                         @AuthenticationPrincipal UserDetailsImpl principal)
+    {
+        try
+        {
+            return ResponseEntity.ok(service.getContenu(id, principal.getUser()));
+        }
+        catch (AccessDeniedException e)
+        {
+            return ResponseEntity.status(403).body(e.getMessage());
+        }
+        catch (BusinessException e)
+        {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
     @Secured("ROLE_EDITOR")
     @GetMapping("/uo/{uoId}/arbre")
     public ResponseEntity<?> getArbre(@PathVariable Long uoId,

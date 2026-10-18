@@ -351,6 +351,8 @@ public class WebImportService
         limiteur.consommer(acteur != null ? acteur.getId() : null, urls.size(), proprietesHttp.getLimiteParMinute());
 
         List<FichierDistant> resultats = new ArrayList<>();
+
+        String precisionEchec = null;   // raison du premier refus, pour l'afficher si tout échoue
         long totalOctets = 0;
 
         for (String url : urls)
@@ -389,7 +391,10 @@ public class WebImportService
             }
             catch (BusinessException e)
             {
-                log.warn("[WebImport] Ignoré ({}) : {}", e.getMessage(), ClientHttpSecurise.hoteDe(url));
+                log.warn("[WebImport] Ignoré ({}) : {}{}", e.getMessage(), ClientHttpSecurise.hoteDe(url),
+                    e instanceof made.archive.service.importweb.ErreurHttpException h && h.extrait() != null
+                        ? " — réponse : " + (h.extrait().length() > 200 ? h.extrait().substring(0, 200) : h.extrait()) : "");
+                if (precisionEchec == null) precisionEchec = precisionPourEchec(e);
             }
             catch (Exception e)
             {
@@ -399,7 +404,8 @@ public class WebImportService
 
         if (resultats.isEmpty())
         {
-            throw new BusinessException("Aucun des fichiers confirmés n'a pu être téléchargé");
+            throw new BusinessException("Aucun des fichiers confirmés n'a pu être téléchargé"
+                + (precisionEchec != null ? " — " + precisionEchec : ""));
         }
 
         return resultats;
@@ -693,5 +699,27 @@ public class WebImportService
         {
             return "document." + extensionAttendue;
         }
+    }
+
+    /** Explication lisible d'un refus de téléchargement, quand le serveur distant en a donné la raison (API Google). */
+    private static String precisionPourEchec(BusinessException e)
+    {
+        if (!(e instanceof made.archive.service.importweb.ErreurHttpException h) || h.raison() == null)
+        {
+            return null;
+        }
+        return switch (h.raison())
+        {
+            case "downloadQuotaExceeded" ->
+                "Google Drive a épuisé le quota de téléchargement de ces fichiers (trop de téléchargements récents) : "
+                + "réessayez plus tard, ou téléchargez-les depuis Drive puis déposez-les ici";
+            case "rateLimitExceeded", "userRateLimitExceeded" ->
+                "Google Drive limite temporairement les demandes : réessayez dans quelques minutes";
+            case "cannotDownloadFile", "fileNotDownloadable" ->
+                "le propriétaire a désactivé le téléchargement de ces fichiers sur Google Drive";
+            case "dailyLimitExceeded", "quotaExceeded" ->
+                "le quota de la clé d'API Google est épuisé pour aujourd'hui";
+            default -> "refus du serveur distant (" + h.raison() + ")";
+        };
     }
 }

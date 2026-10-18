@@ -39,6 +39,14 @@ public class HorodatageProperties
     private String password;
 
     /**
+     * Délai (ms) pendant lequel une TSA injoignable n'alerte PAS encore l'administration : le premier échec est
+     * seulement noté, les administrateurs ne sont prévenus que si une nouvelle tentative — reprise planifiée ou
+     * archivage suivant — échoue encore après ce délai. Évite de déranger pour une coupure passagère (premier
+     * appel trop lent, micro-coupure réseau).
+     */
+    private long delaiAlerteMs = 120_000;
+
+    /**
      * Fichier des empreintes de certificats de TSA "ancrées" (une par ligne, SHA-256 hex) — vide = dans le
      * dossier de preuves (voir DossierPreuves, hors base de données). Alimenté automatiquement par chaque réponse EN
      * DIRECT d'un TSA (voir TsaAncreService) ; jamais par un jeton lu en base.

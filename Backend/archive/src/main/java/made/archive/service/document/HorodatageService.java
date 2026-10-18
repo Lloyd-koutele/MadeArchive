@@ -33,6 +33,8 @@ import org.springframework.web.reactive.function.client.WebClient;
 import java.math.BigInteger;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
@@ -85,6 +87,9 @@ public class HorodatageService
     /** Clé fixe unique dans CACHE_HORODATAGE_INVALIDE_COOLDOWN — le cooldown est
      *  GLOBAL, pas par document (voir alerterAdminHorodatageInvalide). */
     private static final String CLE_COOLDOWN_HORODATAGE_INVALIDE = "horodatage-invalide";
+
+    /** Date du premier échec de connexion à la TSA non encore suivi d'un succès (null = la TSA répond). */
+    private final AtomicReference<Instant> premierEchecConnexion = new AtomicReference<>();
 
     public record HorodatageResult(byte[] token, Instant date) {}
 
@@ -144,6 +149,10 @@ public class HorodatageService
             // la vérification ultérieure des jetons stockés.
             tsaAncreService.memoriser(token);
 
+            if (premierEchecConnexion.getAndSet(null) != null)
+            {
+                log.info("[Horodatage] La TSA répond de nouveau");
+            }
             log.info("[Horodatage] Jeton RFC 3161 obtenu, généré le {}", genTime);
             return new HorodatageResult(token.getEncoded(), genTime);
         }
@@ -155,9 +164,48 @@ public class HorodatageService
             // ainsi qu'une source coupée par le fournisseur (abonnement payant
             // impayé, ex. connexion refusée ou 401/403).
             log.warn("[Horodatage] Échec de l'horodatage RFC 3161 (non bloquant) : {}", e.getMessage());
-            alerterAdminHorodatageInvalide(properties.urlActive(), e.getMessage());
+            signalerEchecConnexion(properties.urlActive(), libelleRaison(e));
             return null;
         }
+    }
+
+    /**
+     * Premier échec de connexion : on le note seulement et on réessaiera (reprise planifiée toutes les 2 minutes ou
+     * prochain archivage). Les administrateurs ne sont prévenus que si une tentative ultérieure échoue encore
+     * au moins {@code horodatage.delai-alerte-ms} après le premier échec — voir HorodatageProperties.
+     */
+    private void signalerEchecConnexion(String urlActive, String raison)
+    {
+        Instant maintenant = Instant.now();
+        Instant premier = premierEchecConnexion.updateAndGet(p -> p == null ? maintenant : p);
+        if (Duration.between(premier, maintenant).toMillis() < properties.getDelaiAlerteMs())
+        {
+            log.info("[Horodatage] Premier échec de connexion à la TSA ({}) : nouvelle tentative avant d'alerter l'administration",
+                urlActive);
+            return;
+        }
+        alerterAdminHorodatageInvalide(urlActive, raison);
+    }
+
+    /** Raison lisible par un administrateur — jamais une trace Java brute (le détail reste dans les journaux). */
+    static String libelleRaison(Throwable e)
+    {
+        for (Throwable t = e; t != null; t = t.getCause())
+        {
+            if (t instanceof TimeoutException)
+            {
+                return "délai de " + TIMEOUT.toSeconds() + " secondes dépassé";
+            }
+            if (t instanceof java.net.ConnectException || t instanceof java.net.UnknownHostException)
+            {
+                return "connexion impossible";
+            }
+            if (t instanceof org.springframework.web.reactive.function.client.WebClientResponseException r)
+            {
+                return "réponse HTTP " + r.getStatusCode().value();
+            }
+        }
+        return "erreur technique";
     }
 
     /**
@@ -183,7 +231,7 @@ public class HorodatageService
             notificationService.notifier(admins, NotificationType.HORODATAGE_INDISPONIBLE,
                 "L'horodatage automatique des documents (RFC 3161) est actuellement indisponible : "
                     + urlActive + " n'est pas joignable ou a refusé la connexion"
-                    + (raison != null ? " (" + raison + ")" : "") + ". "
+                    + (raison != null ? " (" + raison + ")" : "") + ", y compris après une nouvelle tentative. "
                     + "Aucun document n'est bloqué — l'horodatage sera retenté automatiquement — "
                     + "mais vérifiez la configuration TSA (et un éventuel abonnement payant impayé) dans le fichier .env du serveur.");
 

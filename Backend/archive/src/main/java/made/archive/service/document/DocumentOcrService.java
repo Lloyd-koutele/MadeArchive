@@ -110,8 +110,9 @@ public class DocumentOcrService
             if (documentRepository.existsByOriginalSha256AndUniteOrganisationnelle_Id(
                     originalSha256, uo.getId()))
             {
-                throw new BusinessException(
-                    "Ce document existe déjà en archive pour votre unité organisationnelle");
+                throw new made.archive.exception.DoublonException(
+                    "Ce document existe déjà en archive pour votre unité organisationnelle",
+                    documentDejaArchive(originalSha256, uo.getId(), uploadedBy));
             }
 
             // ── 2d. Éligibilité PKI PRÉCOCE ───────────────────────────────────
@@ -319,6 +320,15 @@ public class DocumentOcrService
      * général 0 ou 1 correspondance ; s'il y en a plusieurs, la première
      * visible suffit — le but est d'avertir, pas d'énumérer.
      */
+    /** Le document déjà archivé avec ce fichier source, SEULEMENT si l'utilisateur peut le voir (sinon null, silence total). */
+    private DocumentSimilaireDto documentDejaArchive(String originalSha256, Long uoId, User uploadeur)
+    {
+        return documentRepository.findByOriginalSha256AndUniteOrganisationnelle_Id(originalSha256, uoId)
+            .flatMap(d -> documentService.resolveDocumentSiVisible(d.getId(), uploadeur))
+            .map(d -> DocumentSimilaireDto.builder().documentId(d.getId().toString()).titre(d.getTitre()).build())
+            .orElse(null);
+    }
+
     private DocumentSimilaireDto detecterDocumentSimilaire(String texteNormaliseSha256, Long uoId, User uploadeur)
     {
         List<Document> candidats = documentRepository

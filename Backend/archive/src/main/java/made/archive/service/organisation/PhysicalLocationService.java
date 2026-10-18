@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import made.archive.dto.PhysicalLocationArborescenceRequestDto;
 import made.archive.dto.PhysicalLocationCreateDto;
+import made.archive.dto.PhysicalLocationContenuDto;
 import made.archive.dto.PhysicalLocationDto;
 import made.archive.dto.PhysicalLocationNodeDto;
 import made.archive.dto.PhysicalLocationTreeNodeDto;
@@ -276,11 +277,7 @@ public class PhysicalLocationService
 
         // Un nœud chemin n'a pas de capacité : une valeur résiduelle (un point de stockage dont on a donné la capacité
         // avant de le repasser en chemin) est simplement ignorée, jamais une erreur.
-        Integer capaciteMax = node.isStoragePoint() ? node.getCapaciteMax() : null;
-        if (capaciteMax != null && capaciteMax < 1)
-        {
-            throw new BusinessException("La capacité maximale doit être d'au moins 1 document");
-        }
+        Integer capaciteMax = node.isStoragePoint() ? capaciteObligatoire(node.getCapaciteMax(), node.getName()) : null;
 
         verifierNomUnique(node.getName(), uo.getId(), parent, null);
 
@@ -437,11 +434,7 @@ public class PhysicalLocationService
                     "\"" + dto.getName() + "\" est un point de stockage, il ne peut pas avoir d'enfant");
             }
             // Capacité résiduelle d'un nœud devenu chemin : ignorée (voir creerNoeudArborescence).
-            Integer capaciteMax = dto.isStoragePoint() ? dto.getCapaciteMax() : null;
-            if (capaciteMax != null && capaciteMax < 1)
-            {
-                throw new BusinessException("La capacité maximale doit être d'au moins 1 document");
-            }
+            Integer capaciteMax = dto.isStoragePoint() ? capaciteObligatoire(dto.getCapaciteMax(), dto.getName()) : null;
             verifierNomUnique(dto.getName(), uo.getId(), parentAttendu, null);
 
             loc = new PhysicalLocation();
@@ -603,8 +596,14 @@ public class PhysicalLocationService
         return toDto(saved);
     }
 
+    /**
+     * Un point de stockage a TOUJOURS une capacité maximale (un nombre de documents d'au moins 1) : il n'y a pas
+     * d'emplacement « illimité ». Devenir point de stockage exige donc de la donner dans le même appel.
+     *
+     * @param capaciteMax obligatoire quand {@code nouveauStoragePoint} est vrai, ignorée sinon
+     */
     @Transactional
-    public PhysicalLocationDto changerTypeStockage(UUID id, boolean nouveauStoragePoint, User currentUser)
+    public PhysicalLocationDto changerTypeStockage(UUID id, boolean nouveauStoragePoint, Integer capaciteMax, User currentUser)
     {
         PhysicalLocation loc = getEtVerifierAutorite(id, currentUser);
 
@@ -628,9 +627,17 @@ public class PhysicalLocationService
             throw new BusinessException(
                 "Impossible de devenir un point de stockage : une racine reste toujours un nœud chemin");
         }
+        if (nouveauStoragePoint)
+        {
+            capaciteObligatoire(capaciteMax, loc.getName());   // refus avant toute écriture
+        }
 
         loc.setStoragePoint(nouveauStoragePoint);
-        if (!nouveauStoragePoint)
+        if (nouveauStoragePoint)
+        {
+            loc.setCapaciteMax(capaciteObligatoire(capaciteMax, loc.getName()));
+        }
+        else
         {
             // Un chemin n'a ni capacité ni contrainte d'acceptation : ce qui restait du point de stockage disparaît.
             loc.setCapaciteMax(null);
@@ -651,16 +658,29 @@ public class PhysicalLocationService
     }
 
     /**
-     * Fixe (ou retire, si capaciteMax == null) la limite de documents d'un
-     * point de stockage — contrairement à modifier() (name/description),
-     * endpoint DÉDIÉ car null est ici une valeur SIGNIFICATIVE ("aucune
-     * limite"), pas "champ non fourni" : un DTO à plusieurs champs optionnels
-     * ne peut pas distinguer les deux avec Jackson, cet appel à un seul
-     * paramètre le peut. Modifiable à tout moment, PAS seulement si le nœud
+     * Fixe la limite de documents d'un point de stockage — OBLIGATOIRE : il n'existe pas d'emplacement
+     * « illimité » (un point de stockage dont la capacité n'a jamais été donnée, hérité d'une version
+     * antérieure, doit se la voir donner à la prochaine modification). Endpoint DÉDIÉ, contrairement à
+     * modifier() (name/description). Modifiable à tout moment, PAS seulement si le nœud
      * est vide (augmenter ou retirer une limite ne casse jamais rien) — mais
      * refusé si la nouvelle valeur est inférieure au nombre de documents déjà
      * rattachés, ce qui laisserait un nœud immédiatement "en dépassement".
      */
+    /** La capacité d'un point de stockage est un nombre entier d'au moins 1 : jamais vide, jamais « illimitée ». */
+    private static int capaciteObligatoire(Integer capaciteMax, String nomEmplacement)
+    {
+        if (capaciteMax == null)
+        {
+            throw new BusinessException("La capacité maximale est obligatoire pour \"" + nomEmplacement
+                + "\" : indiquez un nombre de documents");
+        }
+        if (capaciteMax < 1)
+        {
+            throw new BusinessException("La capacité maximale doit être d'au moins 1 document");
+        }
+        return capaciteMax;
+    }
+
     @Transactional
     public PhysicalLocationDto definirCapacite(UUID id, Integer capaciteMax, User currentUser)
     {
@@ -671,18 +691,12 @@ public class PhysicalLocationService
             throw new BusinessException("Seul un point de stockage peut avoir une capacité maximale");
         }
 
-        if (capaciteMax != null)
+        capaciteObligatoire(capaciteMax, loc.getName());
+        long occupees = documentRepository.countByPhysicalLocationIdAndStatusNot(id, DocumentStatus.DELETED);
+        if (capaciteMax < occupees)
         {
-            if (capaciteMax < 1)
-            {
-                throw new BusinessException("La capacité maximale doit être d'au moins 1 document");
-            }
-            long occupees = documentRepository.countByPhysicalLocationIdAndStatusNot(id, DocumentStatus.DELETED);
-            if (capaciteMax < occupees)
-            {
-                throw new BusinessException("Impossible : " + occupees + " document(s) déjà rattaché(s) à \""
-                    + loc.getName() + "\" — la capacité ne peut pas être fixée en dessous");
-            }
+            throw new BusinessException("Impossible : " + occupees + " document(s) déjà rattaché(s) à \""
+                + loc.getName() + "\" — la capacité ne peut pas être fixée en dessous");
         }
 
         loc.setCapaciteMax(capaciteMax);
@@ -692,9 +706,7 @@ public class PhysicalLocationService
 
         auditLogService.log(currentUser, AuditAction.LOCATION_MODIFIEE, AuditCible.PHYSICAL_LOCATION,
             saved.getId().toString(), saved.getUniteOrganisationnelle().getId(),
-            capaciteMax != null
-                ? "Capacité maximale de \"" + saved.getName() + "\" fixée à " + capaciteMax + " document(s)"
-                : "Capacité maximale de \"" + saved.getName() + "\" retirée (illimitée)",
+            "Capacité maximale de \"" + saved.getName() + "\" fixée à " + capaciteMax + " document(s)",
             true);
 
         return toDto(saved);
@@ -911,6 +923,34 @@ public class PhysicalLocationService
             .orElseThrow(() -> new BusinessException("Emplacement introuvable : " + id));
         verifierVisiblePourLecture(loc.getUniteOrganisationnelle().getId(), currentUser);
         return toDto(loc);
+    }
+
+    /**
+     * Contenu réel d'un emplacement : total, répartition par type de document et par dossier (documents vivants, hors
+     * DELETED). Une seule requête groupée par axe, jamais une lecture document par document (un point de stockage peut en
+     * recevoir des dizaines de milliers).
+     */
+    @Transactional(readOnly = true)
+    public PhysicalLocationContenuDto getContenu(UUID id, User currentUser)
+    {
+        PhysicalLocation loc = locationRepository.findById(id)
+            .orElseThrow(() -> new BusinessException("Emplacement introuvable : " + id));
+        verifierVisiblePourLecture(loc.getUniteOrganisationnelle().getId(), currentUser);
+
+        List<PhysicalLocationContenuDto.ParType> parType = documentRepository
+            .countDocumentsParTypePourEmplacement(id, DocumentStatus.DELETED).stream()
+            .map(r -> new PhysicalLocationContenuDto.ParType((String) r[0], ((Number) r[1]).longValue()))
+            .toList();
+        List<PhysicalLocationContenuDto.ParDossier> parDossier = documentRepository
+            .countDocumentsParDossierPourEmplacement(id, DocumentStatus.DELETED).stream()
+            .map(r -> new PhysicalLocationContenuDto.ParDossier(((Number) r[0]).longValue(), ((Number) r[1]).longValue()))
+            .toList();
+
+        return PhysicalLocationContenuDto.builder()
+            .total(parType.stream().mapToLong(PhysicalLocationContenuDto.ParType::nombre).sum())
+            .parType(parType)
+            .parDossier(parDossier)
+            .build();
     }
 
     /** Arbre complet (tous statuts) d'une UO — reconstruit en mémoire à partir d'un seul SELECT,

@@ -15,6 +15,7 @@ public class ExportLancerRequestDto
 {
     private List<Long> uoIds;
     private List<UUID> docIds;
+    /** Obsolète, ignoré : les dossiers réels sont toujours reproduits dans l'export (champ conservé pour les anciens clients). */
     private boolean separateProjects;
 
     /** ZIP_CSV (défaut si absent) ou SEDA — voir entite.ExportFormat. */

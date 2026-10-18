@@ -73,10 +73,10 @@ public class OcrService
      * (sessionData.extractedText) — ne re-télécharge PAS, ne déchiffre PAS,
      * ne relance PAS Tesseract. L'OCR est l'opération la plus coûteuse du
      * pipeline ; la refaire une seconde fois ici (comme le faisait
-     * processDocument()) doublait ce coût pour rien, le texte étant déjà
+     * la relecture complète) doublait ce coût pour rien, le texte étant déjà
      * disponible depuis la Phase 1.
      *
-     * À utiliser à la place de {@link #processDocument(Document)} dès que le
+     * À utiliser à la place de {@link #relireTexte(Document)} dès que le
      * texte a déjà été extrait plus tôt dans le même flux d'upload.
      */
     public String recordExtractedText(Document document, String extractedText)
@@ -103,51 +103,29 @@ public class OcrService
     }
 
     /**
-     * PHASE 2 (fallback) : traitement complet quand le texte n'a PAS déjà été
-     * extrait ailleurs — télécharge, déchiffre et OCRise depuis MinIO.
-     * Coûteux (voir {@link #recordExtractedText}) : à réserver aux cas où on
-     * ne dispose vraiment pas du texte en amont (ex : re-traitement a posteriori).
-     * Crée un enregistrement OcrResult.
+     * Relit le texte d'un document DÉJÀ archivé — télécharge, déchiffre et OCRise le fichier depuis MinIO. Coûteux
+     * (voir {@link #recordExtractedText}) : à réserver aux cas où on ne dispose plus du texte (ex. générer les regex
+     * d'extraction d'un type à partir d'un document archivé). N'écrit RIEN en base : un document n'a qu'UN
+     * enregistrement OcrResult, créé à l'archivage (une contrainte d'unicité interdit d'en ajouter un second).
+     *
+     * @return le texte, ou null si le fichier est illisible ou sans texte
      */
-    public String processDocument(Document document)
+    public String relireTexte(Document document)
     {
-        OcrResult result = new OcrResult();
-        result.setDocument(document);
-        result.setProcessedAt(LocalDateTime.now());
-        result.setLanguage(langues());
-
-        String extractedText = null;
-
         try (InputStream inputStream = storageService.download(document.getStorageKey()))
         {
             // Le PDF/A est chiffré au repos (AES-256-GCM) — déchiffrement
             // immédiat après lecture, avant toute détection MIME/extraction.
             byte[] fileBytes = documentEncryptionService.decrypt(inputStream.readAllBytes());
             String mimeType = tika.detect(fileBytes);
-            log.info("[OCR] Type détecté : {} pour {}", mimeType, document.getStorageKey());
-
-            extractedText = extractText(fileBytes, mimeType, document.getTypeDocument());
-
-            if (extractedText == null || extractedText.isBlank())
-            {
-                result.setStatus(OcrStatus.SKIPPED);
-                result.setTextStorageKey(null);
-            }
-            else
-            {
-                result.setStatus(OcrStatus.SUCCESS);
-                result.setTextStorageKey(null);
-            }
+            log.info("[OCR] Relecture ({}) du document {}", mimeType, document.getId());
+            return extractText(fileBytes, mimeType, document.getTypeDocument());
         }
         catch (Exception e)
         {
-            log.error("[OCR] Échec pour document {} : {}", document.getId(), e.getMessage());
-            result.setStatus(OcrStatus.FAILED);
-            result.setTextStorageKey(null);
+            log.error("[OCR] Relecture impossible pour le document {} : {}", document.getId(), e.getMessage());
+            return null;
         }
-
-        ocrResultRepository.save(result);
-        return extractedText;
     }
 
     /**

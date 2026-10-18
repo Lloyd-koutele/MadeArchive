@@ -96,6 +96,9 @@ public interface DocumentRepository extends JpaRepository<Document, UUID>, JpaSp
      */
     boolean existsByOriginalSha256AndUniteOrganisationnelle_Id(String originalSha256, Long uoId);
 
+    /** Le document déjà archivé avec ce fichier source dans l'unité (au plus un : contrainte unique original_sha256 + uo_id). */
+    Optional<Document> findByOriginalSha256AndUniteOrganisationnelle_Id(String originalSha256, Long uoId);
+
     /**
      * Détection d'un document SIMILAIRE (pas forcément identique) — même texte
      * OCR normalisé, scopée par UO, voir Document.texteNormaliseSha256 pour
@@ -290,6 +293,20 @@ public interface DocumentRepository extends JpaRepository<Document, UUID>, JpaSp
     List<Object[]> countDocumentsGroupedByPhysicalLocation(
         @Param("locationIds") Collection<UUID> locationIds, @Param("statutExclu") DocumentStatus statutExclu);
 
+    /** Ce qu'un emplacement contient, par type de document : {nom du type, nombre} — voir PhysicalLocationService.getContenu. */
+    @Query("SELECT t.nom, COUNT(d) FROM Document d JOIN d.typeDocument t "
+        + "WHERE d.physicalLocation.id = :locationId AND d.status <> :statutExclu "
+        + "GROUP BY t.nom ORDER BY COUNT(d) DESC, t.nom")
+    List<Object[]> countDocumentsParTypePourEmplacement(
+        @Param("locationId") UUID locationId, @Param("statutExclu") DocumentStatus statutExclu);
+
+    /** Ce qu'un emplacement contient, par dossier : {identifiant du dossier, nombre} (documents sans dossier ignorés). */
+    @Query("SELECT d.dossier.id, COUNT(d) FROM Document d "
+        + "WHERE d.physicalLocation.id = :locationId AND d.status <> :statutExclu AND d.dossier IS NOT NULL "
+        + "GROUP BY d.dossier.id ORDER BY COUNT(d) DESC")
+    List<Object[]> countDocumentsParDossierPourEmplacement(
+        @Param("locationId") UUID locationId, @Param("statutExclu") DocumentStatus statutExclu);
+
     /**
      * Nombre de documents VIVANTS (non tombstonés) d'un type — utilisé pour
      * savoir si un document dont on corrige les métadonnées est le SEUL
@@ -343,7 +360,7 @@ public interface DocumentRepository extends JpaRepository<Document, UUID>, JpaSp
            "d.uniteOrganisationnelle.id, d.uniteOrganisationnelle.nom, " +
            "d.typeDocument.nom, p.nom, p.id, COALESCE(dn.id, n.id), " +
            "d.pdfaSha256, d.originalSha256, d.pkiSignature, d.horodatageToken, d.horodatageDate, " +
-           "d.retentionUntil, d.typeDocument.retention.retentionYears, d.typeDocument.retention.sortFinal) " +
+           "d.retentionUntil, d.typeDocument.retention.retentionYears, d.typeDocument.retention.sortFinal, pl.id) " +
            // LEFT JOIN explicite sur dossier (nullable) : une navigation par
            // point (d.dossier.nom) génère un INNER JOIN implicite en JPQL,
            // qui aurait exclu silencieusement tout document sans dossier —
@@ -351,7 +368,7 @@ public interface DocumentRepository extends JpaRepository<Document, UUID>, JpaSp
            // dossier revenant vide). uniteOrganisationnelle/typeDocument
            // sont non-nullables (nullable=false sur Document), la navigation
            // par point y reste sans risque.
-           "FROM Document d LEFT JOIN d.dossier p LEFT JOIN d.typeDocument t LEFT JOIN t.planClassementNoeud n LEFT JOIN d.planClassementNoeud dn " +
+           "FROM Document d LEFT JOIN d.dossier p LEFT JOIN d.typeDocument t LEFT JOIN t.planClassementNoeud n LEFT JOIN d.planClassementNoeud dn LEFT JOIN d.physicalLocation pl " +
            "WHERE d.id IN :ids")
     List<made.archive.dto.DocumentExportRow> findAllByIdPourExport(@Param("ids") Collection<UUID> ids);
 

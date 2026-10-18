@@ -72,6 +72,8 @@ class DocumentReclassementTest
     @Mock made.archive.service.organisation.PhysicalLocationService physicalLocationService;
     @Mock made.archive.service.organisation.DossierService dossierService;
     @Mock made.archive.repository.PlanClassementNoeudRepository planClassementNoeudRepository;
+    @Mock made.archive.repository.DossierRepository dossierRepository;
+    @Mock RegexGenerationService regexGenerationService;
     @InjectMocks DocumentService service;
 
     private final UserDetails principal = org.springframework.security.core.userdetails.User
@@ -198,6 +200,45 @@ class DocumentReclassementTest
         assertThat((Map<String, String>) d.get("valeursNonReprises")).containsEntry("Objet", "Fournitures");
         assertThat((Map<String, String>) d.get("valeursAvant")).containsEntry("Objet", "Fournitures");
         verify(meilisearchService).updateDocumentClassement(eq(doc), any());
+    }
+
+    @Test
+    void leNouveauTypeDevientAttenduDansLeDossier_sinonLeDocumentNeSeraitPlusVisibleDepuisLeDossier()
+    {
+        made.archive.entite.Dossier dossier = new made.archive.entite.Dossier();
+        dossier.setId(7L);
+        dossier.setNom("Factures");
+        dossier.setUniteOrganisationnelle(uo);
+        dossier.setTypesDocumentsAttendus(new java.util.ArrayList<>(List.of(ancienType)));
+        doc.setDossier(dossier);
+
+        spy.reclasser(doc.getId(), requete(valeur("Numero", "F-001"), valeur("Montant", "1500")), principal);
+
+        assertThat(dossier.getTypesDocumentsAttendus()).containsExactly(ancienType, nouveauType);
+        verify(dossierRepository).save(dossier);
+        verify(auditLogService).log(eq(editeur), eq(AuditAction.DOSSIER_TYPES_AJOUTES), any(), eq("7"),
+            eq(1L), anyString(), eq(true));
+    }
+
+    @Test
+    void premierDocumentReclasseDansUnTypeSansRegex_declencheLaGenerationDesRegex()
+    {
+        nouveauType.setRegexGenerated(false);
+
+        spy.reclasser(doc.getId(), requete(valeur("Numero", "F-001"), valeur("Montant", "1500")), principal);
+
+        verify(regexGenerationService).genererApresReclassement(20L, doc.getId());
+    }
+
+    @Test
+    void typeDejaPourvuDeRegex_aucuneGenerationRelancee()
+    {
+        nouveauType.setExtractionRegexMap(Map.of("Numero", "\\d+"));
+        nouveauType.setRegexGenerated(true);
+
+        spy.reclasser(doc.getId(), requete(valeur("Numero", "F-001"), valeur("Montant", "1500")), principal);
+
+        verify(regexGenerationService, never()).genererApresReclassement(any(), any());
     }
 
     @Test

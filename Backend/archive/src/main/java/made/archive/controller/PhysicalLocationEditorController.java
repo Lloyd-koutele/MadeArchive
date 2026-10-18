@@ -182,11 +182,12 @@ public class PhysicalLocationEditorController
     @PutMapping("/{id}/type-stockage")
     public ResponseEntity<?> changerTypeStockage(@PathVariable UUID id,
                                                   @RequestParam boolean storagePoint,
+                                                  @RequestParam(required = false) Integer capaciteMax,   // obligatoire pour devenir point de stockage
                                                   @AuthenticationPrincipal UserDetailsImpl principal)
     {
         try
         {
-            return ResponseEntity.ok(service.changerTypeStockage(id, storagePoint, principal.getUser()));
+            return ResponseEntity.ok(service.changerTypeStockage(id, storagePoint, capaciteMax, principal.getUser()));
         }
         catch (AccessDeniedException e)
         {
@@ -202,11 +203,11 @@ public class PhysicalLocationEditorController
         }
     }
 
-    /** capaciteMax absent/null = retire la limite (illimité) — voir PhysicalLocationService.definirCapacite. */
+    /** capaciteMax obligatoire (entier d'au moins 1) : pas d'emplacement illimité — voir PhysicalLocationService.definirCapacite. */
     @Secured("ROLE_EDITOR")
     @PutMapping("/{id}/capacite")
     public ResponseEntity<?> definirCapacite(@PathVariable UUID id,
-                                              @RequestParam(required = false) Integer capaciteMax,
+                                              @RequestParam(required = false) Integer capaciteMax,   // refus explicite du service si absent
                                               @AuthenticationPrincipal UserDetailsImpl principal)
     {
         try

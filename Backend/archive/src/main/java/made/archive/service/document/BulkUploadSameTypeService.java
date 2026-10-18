@@ -135,6 +135,13 @@ public class BulkUploadSameTypeService
             log.warn("[BulkSameType-Phase1] ERREUR PDF/A {} : {}", nomFichier, e.getMessage(), e);
             return buildFailedPreview(nomFichier, "Échec conversion PDF/A : " + e.getMessage());
         }
+        catch (made.archive.exception.DoublonException e)
+        {
+            log.warn("[BulkSameType-Phase1] DOUBLON {} : {}", nomFichier, e.getMessage());
+            OcrPreviewResponseDto refus = buildFailedPreview(nomFichier, e.getMessage());
+            refus.setDocumentExistant(e.getDocumentExistant());   // l'écran affiche le document déjà archivé
+            return refus;
+        }
         catch (BusinessException e)
         {
             log.warn("[BulkSameType-Phase1] ERREUR métier {} : {}", nomFichier, e.getMessage());

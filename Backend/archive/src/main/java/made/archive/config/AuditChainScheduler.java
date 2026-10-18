@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
  *     entrée — une entrée ne reste modifiable sans trace que quelques secondes ;
  *   - scellement RFC 3161 (2 minutes par défaut) : un seul appel TSA par passage, et seulement
  *     s'il y a eu de l'activité depuis le dernier scellement réussi. Si l'horodatage échoue (TSA
- *     injoignable), les nouvelles tentatives sont espacées de 5 minutes (audit.chaine.delai-reprise-scellement-ms)
+ *     injoignable), les nouvelles tentatives sont espacées de 2 minutes (audit.chaine.delai-reprise-scellement-ms)
  *     pour ne pas harceler un TSA public.
  *
  * fixedDelay (et non fixedRate) : un passage ne démarre qu'une fois le précédent terminé, jamais
@@ -35,7 +35,7 @@ public class AuditChainScheduler
     private final AlerteIntegriteService alertes;
 
     /** Délai minimal entre deux tentatives de scellement après un échec d'horodatage. */
-    @Value("${audit.chaine.delai-reprise-scellement-ms:300000}")
+    @Value("${audit.chaine.delai-reprise-scellement-ms:120000}")
     private long delaiRepriseScellementMs;
 
     private volatile Instant dernierEchecScellement;

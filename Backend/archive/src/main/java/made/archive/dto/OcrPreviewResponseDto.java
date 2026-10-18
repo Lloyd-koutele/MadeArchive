@@ -59,6 +59,12 @@ public class OcrPreviewResponseDto
      */
     private java.util.List<String> avertissements;
 
+    /**
+     * Fichier refusé car DÉJÀ archivé dans l'unité : le document existant, pour l'afficher à côté du message d'erreur.
+     * Absent (omis du JSON) s'il est privé et inaccessible à l'utilisateur, ou si le fichier n'est pas un doublon.
+     */
+    private DocumentSimilaireDto documentExistant;
+
     // Optionnel : pour debug
     private String extractedTextPreview;
 }

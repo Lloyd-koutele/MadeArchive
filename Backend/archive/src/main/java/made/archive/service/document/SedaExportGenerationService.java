@@ -170,7 +170,8 @@ public class SedaExportGenerationService
             serviceVersant,
             properties.getAppraisalRulePrefix());
 
-        return new SedaManifestBuilder().construire(ctx, entrees, noeuds, dossiers, job.isSeparateProjects());
+        // Les dossiers réels sont toujours reproduits dans l'arbre (l'ancienne option « séparer par dossier » n'existe plus).
+        return new SedaManifestBuilder().construire(ctx, entrees, noeuds, dossiers, true);
     }
 
     /** Lève IllegalStateException avec la 1re violation du schéma (ligne + message) si le manifest est invalide. */

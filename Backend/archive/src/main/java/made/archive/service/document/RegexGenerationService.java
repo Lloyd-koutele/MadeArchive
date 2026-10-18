@@ -4,10 +4,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -69,6 +72,7 @@ public class RegexGenerationService
     private final DocumentRepository documentRepository;
     private final OllamaService ollamaService;
     private final OcrService ocrService;
+    private final PlatformTransactionManager transactionManager;
 
     @Async
     public void genererSiPremierUsage(Long typeDocumentId, String extractedText,
@@ -260,7 +264,7 @@ public class RegexGenerationService
      * texte OCR encore disponible en mémoire), le texte OCR d'origine n'existe
      * plus ici — OcrSessionCache expire après 30 minutes. On relit un document
      * déjà archivé du type et on relance l'OCR dessus via
-     * OcrService.processDocument (PHASE 2, prévue pour exactement ce genre de
+     * OcrService.relireTexte (PHASE 2, prévue pour exactement ce genre de
      * retraitement a posteriori) ; les valeurs de champs confirmées, elles,
      * restent disponibles telles quelles (Document.data).
      *
@@ -271,7 +275,10 @@ public class RegexGenerationService
      */
     public void retenterEchecs()
     {
-        List<TypeDocument> aReessayer = typeDocumentRepository.findByRegexGeneratedFalse();
+        // Un type système (ex. procès-verbal d'élimination) est rempli par l'application, jamais par OCR : pas de regex.
+        List<TypeDocument> aReessayer = typeDocumentRepository.findByRegexGeneratedFalse().stream()
+            .filter(t -> !t.isSysteme())
+            .toList();
         if (aReessayer.isEmpty())
         {
             return;
@@ -301,7 +308,7 @@ public class RegexGenerationService
     private boolean retenterUnType(Long typeDocumentId)
     {
         TypeDocument typeDocument = typeDocumentRepository.findByIdWithMetaData(typeDocumentId).orElse(null);
-        if (typeDocument == null || typeDocument.hasRegexGenerated())
+        if (typeDocument == null || typeDocument.hasRegexGenerated() || typeDocument.isSysteme())
         {
             // Résolu (ou supprimé) entre-temps — même revérification que
             // genererSiPremierUsage, voir sa Javadoc.
@@ -314,37 +321,113 @@ public class RegexGenerationService
             return false;
         }
 
-        Document document = documentRepository.findByTypeDocument_Id(typeDocumentId).stream()
-            .filter(d -> d.getStatus() != DocumentStatus.DELETED && d.getStatus() != DocumentStatus.CORBEILLE)
-            .findFirst()
-            .orElse(null);
-        if (document == null)
+        ContexteExtraction contexte = lireContexte(typeDocumentId, null);
+        if (contexte == null)
         {
             log.debug("[Regex-Retry] Type {} : aucun document exploitable pour l'instant", typeDocumentId);
             return false;
         }
 
-        String extractedText = ocrService.processDocument(document);
-        if (extractedText == null || extractedText.isBlank())
-        {
-            log.warn("[Regex-Retry] Type {} : ré-OCR du document {} vide ou en échec", typeDocumentId, document.getId());
-            return false;
-        }
-
-        Map<String, String> fieldValues = document.getData() == null ? Map.of()
-            : document.getData().stream()
-                .filter(d -> d.getMetaData() != null && d.getValeur() != null && !d.getValeur().isBlank())
-                .collect(Collectors.toMap(d -> d.getMetaData().getNom(), DataType::getValeur, (a, b) -> a));
-
-        Map<String, String> generatedRegex = ollamaService.generateRegexForMetaData(
-            metaDataList, extractedText, fieldValues);
-
-        // Toujours vide = LLM encore injoignable — voir OllamaService.generateRegexForMetaData
-        // et genererSiPremierUsage ci-dessus. On laisse regexGenerated=false, ce type sera
-        // repris au prochain cycle (dans 8h).
-        if (generatedRegex.isEmpty())
+        boolean genere = genererEtEnregistrer(typeDocument, metaDataList, contexte);
+        if (!genere)
         {
             log.debug("[Regex-Retry] Type {} : LLM toujours injoignable", typeDocumentId);
+        }
+        return genere;
+    }
+
+    /**
+     * Un document vient d'être RECLASSÉ dans ce type : si c'est le premier à l'utiliser (le type n'a encore aucune
+     * regex), on les génère tout de suite à partir de CE document — son texte relu par OCR et les valeurs de
+     * métadonnées confirmées lors du reclassement — au lieu d'attendre la reprise différée (toutes les 8 h).
+     * À appeler APRÈS validation de la transaction du reclassement. Best-effort comme le reste : le reclassement
+     * est déjà acquis ; en cas d'échec (LLM injoignable...), la reprise différée prend le relais.
+     */
+    @Async
+    public void genererApresReclassement(Long typeDocumentId, UUID documentId)
+    {
+        try
+        {
+            TypeDocument typeDocument = typeDocumentRepository.findByIdWithMetaData(typeDocumentId).orElse(null);
+            if (typeDocument == null || typeDocument.hasRegexGenerated() || typeDocument.isSysteme())
+            {
+                return;
+            }
+            List<MetaData> metaDataList = typeDocument.getMetaData();
+            if (metaDataList == null || metaDataList.isEmpty())
+            {
+                return;
+            }
+
+            ContexteExtraction contexte = lireContexte(typeDocumentId, documentId);
+            if (contexte == null)
+            {
+                log.warn("[Regex-Async] Type {} : texte du document reclassé {} indisponible, reprise différée", typeDocumentId, documentId);
+                return;
+            }
+
+            log.info("[Regex-Async] Premier document reclassé dans le type {} → génération des regex", typeDocumentId);
+            if (!genererEtEnregistrer(typeDocument, metaDataList, contexte))
+            {
+                log.warn("[Regex-Async] Type {} : LLM injoignable, laissé en attente pour reprise différée", typeDocumentId);
+            }
+        }
+        catch (Exception e)
+        {
+            log.warn("[Regex-Async] Génération après reclassement (best-effort) échouée pour le type {} : {}",
+                typeDocumentId, e.getMessage());
+        }
+    }
+
+    /** Texte OCR d'un document et valeurs de métadonnées qui lui sont attachées. */
+    private record ContexteExtraction(String texte, Map<String, String> valeurs) {}
+
+    /**
+     * Relit un document déjà archivé (celui demandé, sinon le premier exploitable du type) : ré-OCR de son fichier
+     * et valeurs de champs confirmées. Dans une transaction COURTE : Document.data est une collection paresseuse,
+     * illisible hors session (le service n'est volontairement pas @Transactional, voir Javadoc de classe — l'appel
+     * au LLM, lui, se fait hors transaction).
+     */
+    private ContexteExtraction lireContexte(Long typeDocumentId, UUID documentId)
+    {
+        return new TransactionTemplate(transactionManager).execute(status ->
+        {
+            Document document = documentId != null
+                ? documentRepository.findById(documentId).orElse(null)
+                : documentRepository.findByTypeDocument_Id(typeDocumentId).stream()
+                    .filter(d -> d.getStatus() != DocumentStatus.DELETED && d.getStatus() != DocumentStatus.CORBEILLE)
+                    .findFirst().orElse(null);
+            if (document == null || document.getTypeDocument() == null
+                || !typeDocumentId.equals(document.getTypeDocument().getId()))
+            {
+                return null;
+            }
+
+            String texte = ocrService.relireTexte(document);
+            if (texte == null || texte.isBlank())
+            {
+                log.warn("[Regex] Type {} : ré-OCR du document {} vide ou en échec", typeDocumentId, document.getId());
+                return null;
+            }
+
+            Map<String, String> valeurs = document.getData() == null ? Map.of()
+                : document.getData().stream()
+                    .filter(d -> d.getMetaData() != null && d.getValeur() != null && !d.getValeur().isBlank())
+                    .collect(Collectors.toMap(d -> d.getMetaData().getNom(), DataType::getValeur, (a, b) -> a));
+            return new ContexteExtraction(texte, valeurs);
+        });
+    }
+
+    /** Appelle le LLM puis enregistre les regex ; false = LLM injoignable (le type reste en attente de reprise). */
+    private boolean genererEtEnregistrer(TypeDocument typeDocument, List<MetaData> metaDataList, ContexteExtraction contexte)
+    {
+        Map<String, String> generatedRegex = ollamaService.generateRegexForMetaData(
+            metaDataList, contexte.texte(), contexte.valeurs());
+
+        // Toujours vide = LLM injoignable — voir OllamaService.generateRegexForMetaData
+        // et genererSiPremierUsage ci-dessus : regexGenerated reste false, le type sera repris au prochain cycle.
+        if (generatedRegex.isEmpty())
+        {
             return false;
         }
 
@@ -352,8 +435,7 @@ public class RegexGenerationService
         typeDocument.setRegexGenerated(true);
         typeDocumentRepository.save(typeDocument);
 
-        log.info("[Regex-Retry] ✅ {} regex générées et stockées (reprise différée) pour le type {}",
-            generatedRegex.size(), typeDocumentId);
+        log.info("[Regex] ✅ {} regex générées et stockées pour le type {}", generatedRegex.size(), typeDocument.getId());
         return true;
     }
 }

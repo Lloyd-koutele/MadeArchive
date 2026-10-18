@@ -68,6 +68,10 @@ public class DocumentExportGenerationService
     private final UniteOrganisationnelleService     uniteOrganisationnelleService;
     private final DataTypeRepository                dataTypeRepository;
     private final SedaExportGenerationService       sedaExportGenerationService;
+    private final made.archive.repository.DossierRepository dossierRepository;
+    private final made.archive.repository.PhysicalLocationRepository physicalLocationRepository;
+    private final made.archive.repository.PlanClassementNoeudRepository planClassementNoeudRepository;
+    private final HashService                       hashService;
     private final ObjectMapper                      objectMapper;
 
     private static final DateTimeFormatter FORMAT_DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -131,7 +135,7 @@ public class DocumentExportGenerationService
         // Évite qu'un titre dupliqué dans la même UO/type/dossier n'écrase
         // silencieusement le fichier précédent dans le ZIP.
         Set<String> cheminsUtilises = new HashSet<>();
-        List<String[]> lignesManifest = new ArrayList<>();
+        List<ManifestCsv.Ligne> lignesManifest = new ArrayList<>();
 
         try
         {
@@ -141,6 +145,18 @@ public class DocumentExportGenerationService
 
             int traites = 0;
             int echecs  = 0;
+
+            // Lignée des dossiers réels de chaque document + collisions unité/dossier (voir CheminsExport).
+            Map<Long, List<String>> chainesDossiers = chargerChainesDossiers(documents);
+            Map<Long, List<String>> chainesActivites = chargerChainesActivites(documents);
+            Map<UUID, List<String>> chainesEmplacements = chargerChainesEmplacements(documents);
+            CheminsExport chemins = new CheminsExport();
+            for (DocumentExportRow d : documents)
+            {
+                chemins.enregistrer(
+                    d.uoId() != null ? cheminsUO.getOrDefault(d.uoId(), d.uoNom()) : null,
+                    chaineDe(d, chainesDossiers), d.typeDocumentNom());
+            }
 
             try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(zipPath)))
             {
@@ -155,6 +171,16 @@ public class DocumentExportGenerationService
                 {
                 for (DocumentExportRow doc : documents)
                 {
+                    // Calculés AVANT le try : même un document qui échoue figure dans le manifeste.
+                    String cheminUO = doc.uoId() != null
+                        ? cheminsUO.getOrDefault(doc.uoId(), doc.uoNom())
+                        : null;
+                    List<String> chaineDossier = chaineDe(doc, chainesDossiers);
+                    String dossierLisible = CheminsExport.cheminLisible(chaineDossier);
+                    String activite = String.join(" / ", chainesActivites.getOrDefault(doc.planClassementNoeudId(), List.of()));
+                    String emplacement = String.join(" / ", chainesEmplacements.getOrDefault(doc.physicalLocationId(), List.of()));
+                    String metadonneesJson = serialiserMetadonnees(metadonneesParDoc.get(doc.id()));
+
                     try
                     {
                         byte[] chiffre;
@@ -164,16 +190,24 @@ public class DocumentExportGenerationService
                         }
                         byte[] clair = documentEncryptionService.decrypt(chiffre);
 
-                        String cheminUO = doc.uoId() != null
-                            ? cheminsUO.getOrDefault(doc.uoId(), doc.uoNom())
-                            : null;
-                        String cheminEntree = construireCheminEntree(
-                            doc, cheminUO, job.isSeparateProjects(), cheminsUtilises);
+                        String cheminEntree = dedupliquer(chemins.cheminDocument(
+                            cheminUO, chaineDossier, doc.typeDocumentNom(), doc.status() == DocumentStatus.CORBEILLE,
+                            doc.titre(), doc.id().toString()), cheminsUtilises);
 
                         zos.putNextEntry(new ZipEntry(cheminEntree));
                         zos.write(clair);
                         zos.closeEntry();
                         traites++;
+
+                        // Empreinte des octets RÉELLEMENT écrits, comparée à celle archivée : le manifeste dit la vérité
+                        // sur le fichier exporté (ex. un fichier corrompu après son archivage est signalé « ECART »).
+                        String sha256Exporte = hashService.calculateFromBytes(clair);
+                        String integrite = ManifestCsv.integrite(doc.pdfaSha256(), sha256Exporte);
+                        if (ManifestCsv.INTEGRITE_ECART.equals(integrite))
+                        {
+                            log.warn("[Export] Document {} : l'empreinte du fichier exporté diffère de celle archivée (job {})",
+                                doc.id(), jobId);
+                        }
 
                         // Preuves à côté du PDF/A (même nom, extension différente) :
                         // jeton RFC 3161 et signature PKI — absents si le document n'en
@@ -193,33 +227,16 @@ public class DocumentExportGenerationService
                             zos.closeEntry();
                         }
 
-                        lignesManifest.add(new String[] {
-                            doc.id().toString(),
-                            doc.titre(),
-                            cheminUO != null ? cheminUO : "",
-                            doc.dossierNom() != null ? doc.dossierNom() : "",
-                            doc.typeDocumentNom() != null ? doc.typeDocumentNom() : "",
-                            doc.status() == DocumentStatus.CORBEILLE ? "CORBEILLE" : "ACTIF",
-                            doc.access() != null ? doc.access().name() : "",
-                            doc.createAt() != null ? doc.createAt().format(FORMAT_DATE) : "",
-                            cheminEntree,
-                            nullSafe(doc.pdfaSha256()),
-                            nullSafe(doc.originalSha256()),
-                            "application/pdf (PDF/A)",
-                            doc.retentionUntil() != null ? doc.retentionUntil().format(FORMAT_DATE) : "",
-                            doc.retentionYears() != null ? doc.retentionYears().toString() : "",
-                            doc.sortFinal() != null ? doc.sortFinal().name() : "",
-                            doc.horodatageDate() != null ? doc.horodatageDate().toString() : "",
-                            doc.horodatageToken() != null && doc.horodatageToken().length > 0 ? "OUI" : "NON",
-                            doc.pkiSignature() != null && !doc.pkiSignature().isBlank() ? "OUI" : "NON",
-                            serialiserMetadonnees(metadonneesParDoc.get(doc.id())),
-                        });
+                        lignesManifest.add(new ManifestCsv.Ligne(doc, cheminUO, dossierLisible, activite, emplacement,
+                            cheminEntree, sha256Exporte, integrite, metadonneesJson));
                     }
                     catch (Exception e)
                     {
                         echecs++;
                         log.warn("[Export] Échec export document {} (job {}) : {}",
                             doc.id(), jobId, e.getMessage());
+                        lignesManifest.add(new ManifestCsv.Ligne(doc, cheminUO, dossierLisible, activite, emplacement,
+                            "", "", ManifestCsv.INTEGRITE_NON_EXPORTE, metadonneesJson));
                     }
 
                     job.setDocumentsTraites(traites);
@@ -232,7 +249,7 @@ public class DocumentExportGenerationService
                 // sans reparcourir l'arborescence à la main, notamment utile
                 // pour une migration vers un autre système d'archivage.
                 zos.putNextEntry(new ZipEntry("manifest.csv"));
-                zos.write(genererManifestCsv(lignesManifest));
+                zos.write(ManifestCsv.ecrire(lignesManifest));
                 zos.closeEntry();
                 }
             }
@@ -258,69 +275,57 @@ public class DocumentExportGenerationService
     }
 
     /**
-     * <chemin complet UO>/[<dossier>/]<type>/[Corbeille/]<titre>.pdf — reflète
-     * la vraie hiérarchie des UO (dossiers imbriqués, pas un nom aplati) et
-     * regroupe TOUJOURS par type de document, comme partout ailleurs dans
-     * l'app ("Mes documents" côté éditeur).
-     *
-     * DOSSIER AVANT type, pas l'inverse — corrigé 10/2026 (retour utilisateur :
-     * "les dossiers ne sont pas créés pour empaqueter les types de documents
-     * qu'ils contenaient, ça casse la logique"). Une version précédente
-     * imbriquait le dossier SOUS le type ; ça ne correspondait à aucun autre
-     * écran de l'app, où un dossier est TOUJOURS le regroupement principal et
-     * les types de documents n'en sont qu'une subdivision (voir
-     * DossiersPanel : ouvrir un dossier montre ses sous-dossiers ET les types
-     * de documents qu'il contient, jamais l'inverse). La séparation par
-     * dossier reste optionnelle (job.isSeparateProjects) — à false, pas de
-     * niveau dossier du tout, juste UO/type/titre.
-     *
-     * Un document en corbeille (inclus seulement si excludeCorbeille=false —
-     * exclu par défaut) atterrit dans un sous-dossier "Corbeille" DANS son
-     * dossier de type — sans cette distinction, il était indiscernable d'un
-     * document actif dans le ZIP (le manifeste, lui, porte aussi ce statut —
-     * voir genererManifestCsv).
-     *
-     * Le préfixe UUID du nom de fichier disparaît (redondant avec le
-     * manifeste) au profit d'un titre lisible ; en cas de collision entre
-     * deux documents au même chemin (même UO/[dossier]/type/titre),
-     * dédupliqué via un suffixe " (2)", " (3)"...
+     * Lignée (racine en premier) de chaque dossier référencé : « Année 2025 - 2026 » > « DGI » > « GLSI » > « M1 ».
+     * Un seul chargement pour tout le lot (dossiers des unités concernées), pas une requête par document.
      */
-    private String construireCheminEntree(
-        DocumentExportRow doc, String cheminUO, boolean separateProjects, Set<String> cheminsUtilises)
+    private Map<Long, List<String>> chargerChainesDossiers(List<DocumentExportRow> documents)
     {
-        String uoDossier = nettoyerChemin(cheminUO, "UO");
-
-        StringBuilder chemin = new StringBuilder(uoDossier).append('/');
-
-        // Pas de dossier "Sans_dossier" — inutile : un document sans dossier
-        // reste identifiable par sa seule présence au niveau du type,
-        // directement sous l'UO. Ce niveau n'apparaît QUE pour un document
-        // qui a réellement un dossier.
-        if (separateProjects && doc.dossierNom() != null && !doc.dossierNom().isBlank())
+        Set<Long> uoIds = new HashSet<>();
+        documents.forEach(d -> { if (d.dossierId() != null && d.uoId() != null) uoIds.add(d.uoId()); });
+        if (uoIds.isEmpty())
         {
-            chemin.append(nettoyer(doc.dossierNom(), "Sans_dossier")).append('/');
+            return Map.of();
         }
 
-        chemin.append(nettoyer(doc.typeDocumentNom(), "Sans_type")).append('/');
-
-        if (doc.status() == DocumentStatus.CORBEILLE)
+        Map<Long, String> noms = new java.util.HashMap<>();
+        Map<Long, Long> parents = new java.util.HashMap<>();
+        for (Object[] r : dossierRepository.findDossiersPourExport(uoIds))
         {
-            chemin.append("Corbeille/");
+            noms.put((Long) r[0], (String) r[1]);
+            parents.put((Long) r[0], (Long) r[2]);
         }
 
-        // Le titre archivé inclut déjà ".pdf" (ex. "invoice_..._36652.pdf") —
-        // retiré avant d'ajouter l'extension pour ne pas se retrouver avec
-        // un ".pdf.pdf" (constaté en conditions réelles).
-        String titreSansExtension = nettoyer(doc.titre(), doc.id().toString())
-            .replaceAll("(?i)\\.pdf$", "");
-        chemin.append(titreSansExtension).append(".pdf");
-        return dedupliquer(chemin.toString(), cheminsUtilises);
+        Map<Long, List<String>> chaines = new java.util.HashMap<>();
+        for (DocumentExportRow d : documents)
+        {
+            Long id = d.dossierId();
+            if (id == null || chaines.containsKey(id)) continue;
+            java.util.LinkedList<String> chaine = new java.util.LinkedList<>();
+            Set<Long> vus = new HashSet<>();   // garde-fou contre un cycle de données
+            for (Long courant = id; courant != null && vus.add(courant); courant = parents.get(courant))
+            {
+                chaine.addFirst(noms.getOrDefault(courant, ""));
+            }
+            chaines.put(id, chaine);
+        }
+        return chaines;
     }
 
-    private static String nullSafe(String v)
+    /** Lignée du dossier du document (liste vide : pas de dossier — ou dossier introuvable, repli sur son seul nom). */
+    private static List<String> chaineDe(DocumentExportRow doc, Map<Long, List<String>> chaines)
     {
-        return v != null ? v : "";
+        if (doc.dossierId() == null)
+        {
+            return List.of();
+        }
+        List<String> chaine = chaines.get(doc.dossierId());
+        if (chaine != null && !chaine.isEmpty())
+        {
+            return chaine;
+        }
+        return doc.dossierNom() != null && !doc.dossierNom().isBlank() ? List.of(doc.dossierNom()) : List.of();
     }
+
 
     /** libellé -> valeur par document ; un DataType sans libellé (ancien) est ignoré. */
     private Map<UUID, Map<String, String>> chargerMetadonnees(java.util.Collection<UUID> ids)
@@ -348,19 +353,6 @@ public class DocumentExportGenerationService
         }
     }
 
-    /** Nettoie chaque segment d'un chemin UO ("Ucad/Faculté Sciences") indépendamment,
-     *  pour garder les "/" comme séparateurs de dossiers imbriqués dans le ZIP. */
-    private String nettoyerChemin(String chemin, String repli)
-    {
-        if (chemin == null || chemin.isBlank())
-        {
-            return repli;
-        }
-        return java.util.Arrays.stream(chemin.split("/"))
-            .map(segment -> nettoyer(segment, repli))
-            .collect(java.util.stream.Collectors.joining("/"));
-    }
-
     /** Ajoute " (2)", " (3)"... avant l'extension tant que le chemin est déjà pris. */
     private String dedupliquer(String chemin, Set<String> utilises)
     {
@@ -382,59 +374,64 @@ public class DocumentExportGenerationService
         return candidat;
     }
 
-    private String nettoyer(String nom, String repli)
+    /** Lignée « code libellé » de chaque nœud du plan de classement référencé (racine en premier). */
+    private Map<Long, List<String>> chargerChainesActivites(List<DocumentExportRow> documents)
     {
-        if (nom == null)
+        Set<Long> uoIds = new HashSet<>();
+        documents.forEach(d -> { if (d.planClassementNoeudId() != null && d.uoId() != null) uoIds.add(d.uoId()); });
+        if (uoIds.isEmpty())
         {
-            return repli;
+            return Map.of();
         }
-        String propre = nom.replaceAll("[^\\w\\-. ]", "_").trim();
-        if (propre.isEmpty())
+        Map<Long, String> noms = new java.util.HashMap<>();
+        Map<Long, Long> parents = new java.util.HashMap<>();
+        for (Object[] r : planClassementNoeudRepository.findNoeudsPourExport(uoIds))
         {
-            return repli;
+            String code = (String) r[1];
+            String libelle = (String) r[2];
+            noms.put((Long) r[0], (code != null && !code.isBlank() ? code + " " : "") + libelle);
+            parents.put((Long) r[0], (Long) r[3]);
         }
-        return propre.length() > 120 ? propre.substring(0, 120) : propre;
+        Set<Long> demandes = new HashSet<>();
+        documents.forEach(d -> { if (d.planClassementNoeudId() != null) demandes.add(d.planClassementNoeudId()); });
+        return lignees(demandes, noms, parents);
     }
 
-    /** En-têtes + une ligne par document réellement inclus dans le ZIP — le chemin
-     *  final (déjà dédupliqué) permet de retrouver un fichier sans reparcourir
-     *  l'arborescence à la main. UTF-8 avec BOM : Excel ouvre sinon les accents
-     *  français comme du charabia par défaut. */
-    private byte[] genererManifestCsv(List<String[]> lignes)
+    /** Lignée (racine en premier) de l'emplacement physique des originaux de chaque document. */
+    private Map<UUID, List<String>> chargerChainesEmplacements(List<DocumentExportRow> documents)
     {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        out.writeBytes(new byte[] { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF }); // BOM UTF-8
-
-        String entete = String.join(",",
-            "document_id", "titre", "uo", "dossier", "type", "statut", "acces", "archive_le", "chemin_dans_zip",
-            "sha256_pdfa", "sha256_original", "format", "echeance_conservation", "duree_conservation_annees",
-            "sort_final", "horodatage_rfc3161", "jeton_tsr", "signature_pki", "metadonnees_json");
-        out.writeBytes((entete + "\n").getBytes(StandardCharsets.UTF_8));
-
-        for (String[] ligne : lignes)
+        Set<Long> uoIds = new HashSet<>();
+        documents.forEach(d -> { if (d.physicalLocationId() != null && d.uoId() != null) uoIds.add(d.uoId()); });
+        if (uoIds.isEmpty())
         {
-            StringBuilder l = new StringBuilder();
-            for (int i = 0; i < ligne.length; i++)
+            return Map.of();
+        }
+        Map<UUID, String> noms = new java.util.HashMap<>();
+        Map<UUID, UUID> parents = new java.util.HashMap<>();
+        for (Object[] r : physicalLocationRepository.findEmplacementsPourExport(uoIds))
+        {
+            noms.put((UUID) r[0], (String) r[1]);
+            parents.put((UUID) r[0], (UUID) r[2]);
+        }
+        Set<UUID> demandes = new HashSet<>();
+        documents.forEach(d -> { if (d.physicalLocationId() != null) demandes.add(d.physicalLocationId()); });
+        return lignees(demandes, noms, parents);
+    }
+
+    /** Pour chaque identifiant demandé : ses noms de la racine jusqu'à lui, avec garde-fou contre un cycle de données. */
+    private static <K> Map<K, List<String>> lignees(Set<K> demandes, Map<K, String> noms, Map<K, K> parents)
+    {
+        Map<K, List<String>> resultat = new java.util.HashMap<>();
+        for (K id : demandes)
+        {
+            java.util.LinkedList<String> chaine = new java.util.LinkedList<>();
+            Set<K> vus = new HashSet<>();
+            for (K courant = id; courant != null && vus.add(courant); courant = parents.get(courant))
             {
-                if (i > 0) l.append(',');
-                l.append(echapperCsv(ligne[i]));
+                chaine.addFirst(noms.getOrDefault(courant, ""));
             }
-            l.append('\n');
-            out.writeBytes(l.toString().getBytes(StandardCharsets.UTF_8));
+            resultat.put(id, chaine);
         }
-        return out.toByteArray();
-    }
-
-    private String echapperCsv(String valeur)
-    {
-        if (valeur == null || valeur.isEmpty())
-        {
-            return "";
-        }
-        if (valeur.contains(",") || valeur.contains("\"") || valeur.contains("\n"))
-        {
-            return "\"" + valeur.replace("\"", "\"\"") + "\"";
-        }
-        return valeur;
+        return resultat;
     }
 }

@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +36,14 @@ import made.archive.dto.PhysicalLocationArborescenceRequestDto;
 import made.archive.dto.PhysicalLocationNodeDto;
 import made.archive.dto.PhysicalLocationTreeNodeDto;
 import made.archive.dto.UniteOrganisationnelleDto;
+import made.archive.entite.Document;
+import made.archive.entite.DocumentStatus;
+import made.archive.entite.Dossier;
+import made.archive.entite.IntegrityLevel;
+import made.archive.entite.Retention;
+import made.archive.entite.SortFinal;
+import made.archive.entite.TypeAccess;
+import made.archive.entite.TypeDocument;
 import made.archive.entite.PhysicalLocation;
 import made.archive.entite.Role;
 import made.archive.entite.Role_Name;
@@ -101,6 +110,9 @@ class PhysicalLocationIntegrationTest
     @Autowired private UserRepository userRepository;
     @Autowired private RoleRepository roleRepository;
     @Autowired private UniteOrganisationnelleService uoServiceMock;
+    @Autowired private DocumentRepository documentRepository;
+    @Autowired private TypeDocumentRepository typeDocumentRepository;
+    @Autowired private DossierRepository dossierRepository;
 
     private User editeur(UniteOrganisationnelle uo)
     {
@@ -170,15 +182,47 @@ class PhysicalLocationIntegrationTest
         var boiteId = racine.getChildren().get(0).getId();
         assertThat(locationRepository.findById(boiteId).orElseThrow().getCapaciteMax()).isEqualTo(10);
 
-        service.changerTypeStockage(boiteId, false, ed);
+        service.changerTypeStockage(boiteId, false, null, ed);
 
         PhysicalLocation boite = locationRepository.findById(boiteId).orElseThrow();
         assertThat(boite.isStoragePoint()).isFalse();
         assertThat(boite.getCapaciteMax()).isNull();
         assertThat(boite.getModeContrainte()).isEqualTo(made.archive.entite.LocationModeContrainte.LIBRE);
 
-        // Un nœud qui n'est pas une racine peut redevenir un point de stockage...
-        assertThat(service.changerTypeStockage(boiteId, true, ed).isStoragePoint()).isTrue();
+        // Un nœud qui n'est pas une racine peut redevenir un point de stockage... à condition de donner sa capacité
+        assertThatThrownBy(() -> service.changerTypeStockage(boiteId, true, null, ed))
+            .isInstanceOf(BusinessException.class).hasMessageContaining("obligatoire");
+        assertThat(locationRepository.findById(boiteId).orElseThrow().isStoragePoint()).isFalse();   // rien n'a été modifié
+
+        var converti = service.changerTypeStockage(boiteId, true, 25, ed);
+        assertThat(converti.isStoragePoint()).isTrue();
+        assertThat(locationRepository.findById(boiteId).orElseThrow().getCapaciteMax()).isEqualTo(25);
+    }
+
+    @Test
+    @Transactional
+    void uneCapaciteEstObligatoire_pasDEmplacementIllimite()
+    {
+        UniteOrganisationnelle uo = new UniteOrganisationnelle();
+        uo.setNom("UO-Capacite");
+        uo = uoRepository.save(uo);
+        final UniteOrganisationnelle uoFinale = uo;
+        User ed = editeur(uo);
+
+        // Création : un point de stockage sans capacité, ou avec une capacité nulle, est refusé
+        assertThatThrownBy(() -> creer(uoFinale, ed, noeud("Batiment", false, null, noeud("Boite", true, null))))
+            .isInstanceOf(BusinessException.class).hasMessageContaining("obligatoire");
+        assertThatThrownBy(() -> creer(uoFinale, ed, noeud("Batiment 2", false, null, noeud("Boite", true, 0))))
+            .isInstanceOf(BusinessException.class).hasMessageContaining("au moins 1");
+
+        // Modification : la capacité ne peut pas être retirée
+        PhysicalLocationNodeDto racine = creer(uoFinale, ed, noeud("Batiment 3", false, null, noeud("Boite", true, 10)));
+        var boiteId = racine.getChildren().get(0).getId();
+        assertThatThrownBy(() -> service.definirCapacite(boiteId, null, ed))
+            .isInstanceOf(BusinessException.class).hasMessageContaining("obligatoire");
+        assertThat(locationRepository.findById(boiteId).orElseThrow().getCapaciteMax()).isEqualTo(10);
+
+        assertThat(service.definirCapacite(boiteId, 40, ed).getCapaciteMax()).isEqualTo(40);
     }
 
     @Test
@@ -192,7 +236,73 @@ class PhysicalLocationIntegrationTest
 
         PhysicalLocationNodeDto racine = creer(uo, ed, noeud("Batiment A", false, null));
 
-        assertThatThrownBy(() -> service.changerTypeStockage(racine.getId(), true, ed))
+        assertThatThrownBy(() -> service.changerTypeStockage(racine.getId(), true, 10, ed))
             .isInstanceOf(BusinessException.class).hasMessageContaining("racine");
+    }
+
+    private Document document(UniteOrganisationnelle uo, TypeDocument type, User auteur, PhysicalLocation lieu, Dossier dossier, DocumentStatus statut)
+    {
+        Document d = new Document();
+        d.setTitre("Doc " + java.util.UUID.randomUUID());
+        d.setAccess(TypeAccess.PUBLIC);
+        d.setOriginalSha256(java.util.UUID.randomUUID().toString().replace("-", "").repeat(2).substring(0, 64));
+        d.setPdfaSha256(java.util.UUID.randomUUID().toString().replace("-", "").repeat(2).substring(0, 64));
+        d.setStorageKey("pdfa/" + java.util.UUID.randomUUID() + ".pdf");
+        d.setStatus(statut);
+        d.setIntegrityLevel(IntegrityLevel.STANDARD);
+        d.setUniteOrganisationnelle(uo);
+        d.setTypeDocument(type);
+        d.setUploadedBy(auteur);
+        d.setCreateAt(LocalDateTime.of(2026, 1, 15, 10, 0));
+        d.setVersion(1L);
+        d.setDerniereVersion(true);
+        d.setPhysicalLocation(lieu);
+        d.setDossier(dossier);
+        return documentRepository.save(d);
+    }
+
+    @Test
+    @Transactional
+    void leContenuReelEstCompteParTypeEtParDossier_sansLesDocumentsSupprimes()
+    {
+        UniteOrganisationnelle uo = new UniteOrganisationnelle();
+        uo.setNom("UO-Contenu");
+        uo = uoRepository.save(uo);
+        User ed = editeur(uo);
+        when(uoServiceMock.getUoIdsVisiblesPourLecture(any())).thenReturn(null);
+
+        PhysicalLocationNodeDto racine = creer(uo, ed, noeud("Batiment", false, null, noeud("Boite", true, 10)));
+        PhysicalLocation boite = locationRepository.findById(racine.getChildren().get(0).getId()).orElseThrow();
+
+        Retention retention = new Retention(null, 5L, null, LocalDateTime.now(), SortFinal.DETRUIRE);
+        TypeDocument bulletin = new TypeDocument();
+        bulletin.setNom("Bulletin"); bulletin.setRetention(retention); bulletin.setUniteOrganisationnelle(uo); bulletin.setUser(ed);
+        bulletin = typeDocumentRepository.save(bulletin);
+        TypeDocument facture = new TypeDocument();
+        facture.setNom("Facture"); facture.setRetention(new Retention(null, 5L, null, LocalDateTime.now(), SortFinal.DETRUIRE));
+        facture.setUniteOrganisationnelle(uo); facture.setUser(ed);
+        facture = typeDocumentRepository.save(facture);
+
+        Dossier dossier = new Dossier();
+        dossier.setNom("M1"); dossier.setUniteOrganisationnelle(uo); dossier.setCreateAt(LocalDateTime.now()); dossier.setCreePar(ed);
+        dossier = dossierRepository.save(dossier);
+
+        document(uo, bulletin, ed, boite, dossier, DocumentStatus.ACTIVE);
+        document(uo, bulletin, ed, boite, dossier, DocumentStatus.ACTIVE);
+        document(uo, facture, ed, boite, null, DocumentStatus.ACTIVE);
+        document(uo, facture, ed, boite, null, DocumentStatus.DELETED);   // une pierre tombale ne compte pas
+
+        var contenu = service.getContenu(boite.getId(), ed);
+
+        assertThat(contenu.getTotal()).isEqualTo(3);
+        assertThat(contenu.getParType()).extracting(t -> t.type() + ":" + t.nombre()).containsExactly("Bulletin:2", "Facture:1");
+        assertThat(contenu.getParDossier()).hasSize(1);
+        assertThat(contenu.getParDossier().get(0).dossierId()).isEqualTo(dossier.getId());
+        assertThat(contenu.getParDossier().get(0).nombre()).isEqualTo(2);
+
+        // Un emplacement vide : rien
+        var vide = service.getContenu(racine.getId(), ed);
+        assertThat(vide.getTotal()).isZero();
+        assertThat(vide.getParType()).isEmpty();
     }
 }

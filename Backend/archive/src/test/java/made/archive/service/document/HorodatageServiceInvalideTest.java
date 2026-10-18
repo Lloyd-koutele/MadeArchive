@@ -22,6 +22,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -105,6 +106,7 @@ class HorodatageServiceInvalideTest
         props.setTsaUrlPayant("http://127.0.0.1:1/tsr");
         props.setUsername("abonne");
         props.setPassword("secret");
+        props.setDelaiAlerteMs(0);   // pas d'attente avant d'alerter : on ne teste ici que la dé-duplication
 
         HorodatageService service = creerService(props, new ConcurrentMapCache("test"));
 
@@ -116,5 +118,44 @@ class HorodatageServiceInvalideTest
         assertThat(resultat2).isNull();
         verify(notificationService, times(1))
             .notifier(anyCollection(), eq(NotificationType.HORODATAGE_INDISPONIBLE), anyString());
+    }
+
+    @Test
+    void premierEchecDeConnexion_nAlertePasLesAdmins_ilsSontPrevenusSiLaNouvelleTentativeEchoueAussi() throws Exception
+    {
+        when(userRepository.findByRoleName(Role_Name.ADMIN)).thenReturn(List.of(new User()));
+
+        HorodatageProperties props = new HorodatageProperties();
+        props.setTsaUrlPayant("http://127.0.0.1:1/tsr");   // connexion refusée tout de suite
+        props.setDelaiAlerteMs(300);
+
+        HorodatageService service = creerService(props, new ConcurrentMapCache("test"));
+
+        // Premier échec : seulement noté, personne n'est dérangé.
+        assertThat(service.horodater(HASH_FACTICE)).isNull();
+        verify(notificationService, never())
+            .notifier(anyCollection(), eq(NotificationType.HORODATAGE_INDISPONIBLE), anyString());
+
+        // Nouvelle tentative (reprise ou archivage) avant le délai : toujours pas d'alerte.
+        assertThat(service.horodater(HASH_FACTICE)).isNull();
+        verify(notificationService, never())
+            .notifier(anyCollection(), eq(NotificationType.HORODATAGE_INDISPONIBLE), anyString());
+
+        // Nouvelle tentative après le délai et toujours en échec : les administrateurs sont prévenus, une seule fois.
+        Thread.sleep(400);
+        assertThat(service.horodater(HASH_FACTICE)).isNull();
+        assertThat(service.horodater(HASH_FACTICE)).isNull();
+        verify(notificationService, times(1))
+            .notifier(anyCollection(), eq(NotificationType.HORODATAGE_INDISPONIBLE), anyString());
+    }
+
+    @Test
+    void libelleRaison_neMontrePasDeTraceJavaBrute()
+    {
+        assertThat(HorodatageService.libelleRaison(new RuntimeException(new java.util.concurrent.TimeoutException("Did not observe any item"))))
+            .isEqualTo("délai de 5 secondes dépassé");
+        assertThat(HorodatageService.libelleRaison(new RuntimeException(new java.net.ConnectException("refused"))))
+            .isEqualTo("connexion impossible");
+        assertThat(HorodatageService.libelleRaison(new IllegalStateException("x"))).isEqualTo("erreur technique");
     }
 }

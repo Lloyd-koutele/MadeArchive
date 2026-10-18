@@ -93,6 +93,7 @@ public class DocumentService
     private final DossierRepository dossierRepository;
     private final made.archive.repository.GroupeAccessRepository groupeAccessRepository;
     private final MeilisearchService meilisearchService;
+    private final RegexGenerationService regexGenerationService;
     private final made.archive.repository.AttestationRepository attestationRepository;
     private final DocumentRetentionService documentRetentionService;
     private final made.archive.repository.PlanClassementNoeudRepository planClassementNoeudRepository;
@@ -957,14 +958,78 @@ public class DocumentService
         {
             modifierEmplacementPhysique(documentId, req.getPhysicalLocationId(), userDetails);
         }
+        // Le nouveau type doit figurer parmi les types attendus du dossier (final) du document, sinon il n'y apparaîtrait plus.
+        if (changeType && doc.getDossier() != null)
+        {
+            rendreTypeAttendu(doc.getDossier(), doc, user);
+        }
 
         // En DERNIER : l'index n'est touché que si tous les changements ont été acceptés (best-effort).
         if (changeType)
         {
             meilisearchService.updateDocumentClassement(doc, valeursPourIndex);
+            declencherGenerationRegexApresCommit(doc.getTypeDocument(), doc.getId());
         }
 
         return getDetail(documentId, userDetails);
+    }
+
+    /**
+     * Si le nouveau type n'a encore aucune regex d'extraction (ce document est le premier à l'utiliser), les génère
+     * en arrière-plan à partir de ce document — mais seulement une fois le reclassement VALIDÉ en base (la tâche
+     * asynchrone relit le document et son nouveau type). Best-effort : voir RegexGenerationService.
+     */
+    private void declencherGenerationRegexApresCommit(TypeDocument type, UUID documentId)
+    {
+        if (type == null || type.hasRegexGenerated() || type.getMetaData() == null || type.getMetaData().isEmpty())
+        {
+            return;
+        }
+        Long typeId = type.getId();
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive())
+        {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                new org.springframework.transaction.support.TransactionSynchronization()
+                {
+                    @Override
+                    public void afterCommit()
+                    {
+                        regexGenerationService.genererApresReclassement(typeId, documentId);
+                    }
+                });
+        }
+        else
+        {
+            regexGenerationService.genererApresReclassement(typeId, documentId);
+        }
+    }
+
+    /**
+     * Le type du document devient « attendu » dans son dossier s'il ne l'était pas déjà (jamais de doublon) : la
+     * fiche du dossier ne présente ses documents que par type attendu, un document dont le type n'y figure pas
+     * y serait invisible. Même règle qu'à l'archivage (voir DocumentUploadeService) ; journalisé.
+     */
+    private void rendreTypeAttendu(Dossier dossier, Document doc, User user)
+    {
+        TypeDocument type = doc.getTypeDocument();
+        List<TypeDocument> typesAttendus = dossier.getTypesDocumentsAttendus();
+        boolean dejaPresent = typesAttendus != null
+            && typesAttendus.stream().anyMatch(t -> t.getId().equals(type.getId()));
+        if (dejaPresent)
+        {
+            return;
+        }
+        List<TypeDocument> nouveaux = typesAttendus == null ? new ArrayList<>() : new ArrayList<>(typesAttendus);
+        nouveaux.add(type);
+        dossier.setTypesDocumentsAttendus(nouveaux);
+        dossierRepository.save(dossier);
+
+        auditLogService.log(user, AuditAction.DOSSIER_TYPES_AJOUTES, AuditCible.DOSSIER,
+            dossier.getId().toString(),
+            dossier.getUniteOrganisationnelle() != null ? dossier.getUniteOrganisationnelle().getId() : null,
+            "Type \"" + type.getNom() + "\" ajouté automatiquement au dossier " + dossier.getNom()
+                + " (document \"" + doc.getTitre() + "\" rattaché)",
+            true);
     }
 
     // 8b. DOSSIER — rattacher, migrer ou détacher un document après coup
@@ -1024,31 +1089,7 @@ public class DocumentService
                 }
             }
 
-            TypeDocument type = doc.getTypeDocument();
-            List<TypeDocument> typesAttendus = nouveau.getTypesDocumentsAttendus();
-            boolean dejaPresent = typesAttendus != null
-                && typesAttendus.stream().anyMatch(t -> t.getId().equals(type.getId()));
-            if (!dejaPresent)
-            {
-                if (typesAttendus == null)
-                {
-                    typesAttendus = new ArrayList<>();
-                }
-                else
-                {
-                    typesAttendus = new ArrayList<>(typesAttendus);
-                }
-                typesAttendus.add(type);
-                nouveau.setTypesDocumentsAttendus(typesAttendus);
-                dossierRepository.save(nouveau);
-
-                auditLogService.log(user, AuditAction.DOSSIER_TYPES_AJOUTES, AuditCible.DOSSIER,
-                    nouveau.getId().toString(),
-                    nouveau.getUniteOrganisationnelle() != null ? nouveau.getUniteOrganisationnelle().getId() : null,
-                    "Type \"" + type.getNom() + "\" ajouté automatiquement au dossier " + nouveau.getNom()
-                        + " (document \"" + doc.getTitre() + "\" rattaché)",
-                    true);
-            }
+            rendreTypeAttendu(nouveau, doc, user);
 
             if (doc.getAccess() == TypeAccess.PRIVE && doc.getGroupe() != null
                 && nouveau.getAccess() == TypeAccess.PRIVE && nouveau.getGroupe() != null

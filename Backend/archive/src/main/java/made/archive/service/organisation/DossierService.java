@@ -793,8 +793,8 @@ public class DossierService
             comptesParType.put((Long) ligne[0], (Long) ligne[1]);
         }
 
-        List<DossierDetailDto.TypeAttenduDto> typesAttendus = dossier.getTypesDocumentsAttendus() == null
-            ? List.of()
+        List<DossierDetailDto.TypeAttenduDto> typesAttendus = new java.util.ArrayList<>(dossier.getTypesDocumentsAttendus() == null
+            ? List.<DossierDetailDto.TypeAttenduDto>of()
             : dossier.getTypesDocumentsAttendus().stream()
                 .map(t -> {
                     long nombre = comptesParType.getOrDefault(t.getId(), 0L);
@@ -805,7 +805,27 @@ public class DossierService
                         .fourni(nombre > 0)
                         .build();
                 })
-                .toList();
+                .toList());
+
+        // Un type qui a des documents dans ce dossier y figure toujours, même s'il n'est pas (ou plus) dans la liste
+        // des types attendus (ex. document reclassé avant que le reclassement n'ajoute le type au dossier) : sinon
+        // ces documents seraient introuvables depuis le dossier.
+        Set<Long> dejaListes = typesAttendus.stream().map(DossierDetailDto.TypeAttenduDto::getTypeDocumentId)
+            .collect(java.util.stream.Collectors.toSet());
+        List<Long> absents = comptesParType.keySet().stream().filter(id -> !dejaListes.contains(id)).toList();
+        if (!absents.isEmpty())
+        {
+            for (TypeDocument t : typeDocumentRepository.findAllById(absents))
+            {
+                long nombre = comptesParType.getOrDefault(t.getId(), 0L);
+                typesAttendus.add(DossierDetailDto.TypeAttenduDto.builder()
+                    .typeDocumentId(t.getId())
+                    .nom(t.getNom())
+                    .nombreDocuments(nombre)
+                    .fourni(nombre > 0)
+                    .build());
+            }
+        }
 
         return DossierDetailDto.builder()
             .id(dossier.getId())

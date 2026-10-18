@@ -126,7 +126,9 @@ public class ClientHttpSecurise
                 }
                 if (code < 200 || code >= 300)
                 {
-                    throw new ErreurHttpException(code);
+                    String debut = debutDuCorps(reponse);
+                    throw new ErreurHttpException(code, raisonDans(debut))
+                        .avecExtrait(debut == null ? null : debut.replaceAll("\\s+", " ").trim());
                 }
                 ResponseBody corps = reponse.body();
                 if (corps == null)
@@ -226,5 +228,37 @@ public class ClientHttpSecurise
         {
             return "(invalide)";
         }
+    }
+
+    private static final java.util.regex.Pattern RAISON_JSON =
+        java.util.regex.Pattern.compile("\"reason\"\\s*:\\s*\"([A-Za-z][A-Za-z0-9_]{0,60})\"");
+
+    /** Début (au plus 200 caractères) du corps d'une réponse d'erreur — jamais le contenu complet d'un serveur tiers. */
+    private static String debutDuCorps(Response reponse)
+    {
+        try
+        {
+            ResponseBody corps = reponse.body();
+            if (corps == null) return null;
+            okio.BufferedSource source = corps.source();
+            source.request(4096);
+            String debut = source.getBuffer().clone().readUtf8();
+            return debut.length() > 4096 ? debut.substring(0, 4096) : debut;
+        }
+        catch (Exception e)
+        {
+            return null;
+        }
+    }
+
+    /**
+     * Code court de la raison d'un refus, quand le serveur le donne au format JSON des API Google
+     * (« "reason": "downloadQuotaExceeded" »). Seul ce code simple est retenu.
+     */
+    private static String raisonDans(String debut)
+    {
+        if (debut == null) return null;
+        java.util.regex.Matcher m = RAISON_JSON.matcher(debut);
+        return m.find() ? m.group(1) : null;
     }
 }

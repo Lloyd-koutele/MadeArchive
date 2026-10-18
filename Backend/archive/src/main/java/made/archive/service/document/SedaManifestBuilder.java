@@ -25,8 +25,7 @@ import made.archive.entite.SortFinal;
  *
  * Arbre d'ArchiveUnit : UO (une unité par niveau du chemin, RecordGrp) > activité du
  * plan de classement (Series puis Subseries, si le type du document en a une) > dossier
- * (File, un niveau par dossier parent, seulement si l'option "séparer par dossier" est
- * active) > document (Item). Un document sans activité n'a pas de niveau "activité" ;
+ * (File, un niveau par dossier parent — toute la lignée des dossiers réels) > document (Item). Un document sans activité n'a pas de niveau "activité" ;
  * un dossier dont les documents relèvent de plusieurs activités apparaît sous chacune
  * (les unités sont distinctes — un ArchiveUnit n'a qu'un seul parent dans un SIP).
  *
