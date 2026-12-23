@@ -4,7 +4,7 @@ const POINTS_FORTS = [
     {
         icone: 'fa-solid fa-shield-halved',
         titre: 'Authenticité garantie',
-        texte: "Chaque document reçoit une empreinte numérique, la signature de son éditeur et un horodatage délivré par un tiers.",
+        texte: "Chaque document reçoit une empreinte numérique, la signature de son archiviste et un horodatage délivré par un tiers.",
     },
     {
         icone: 'fa-solid fa-lock',
@@ -27,12 +27,12 @@ const ETAPES = [
     {
         numero: '1',
         titre: 'Déposer',
-        texte: "L'éditeur importe un document (fichier, lot ou lien web). Le texte est extrait et les informations sont pré-remplies.",
+        texte: "L'archiviste importe un document (fichier, lot ou lien web). Le texte est extrait et les informations sont pré-remplies.",
     },
     {
         numero: '2',
         titre: 'Valider',
-        texte: "L'éditeur contrôle et corrige les informations. Rien n'est archivé avant sa validation.",
+        texte: "L'archiviste contrôle et corrige les informations. Rien n'est archivé avant sa validation.",
     },
     {
         numero: '3',

@@ -42,6 +42,9 @@ dependencies {
 	testImplementation 'org.springframework.security:spring-security-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
+	// Règles d'architecture entre modules (voir ArchitectureModulesTest)
+	testImplementation 'com.tngtech.archunit:archunit-junit5:1.3.0'
+
 	// Testcontainers — PostgreSQL éphémère pour les tests d'intégration (voir
 	// src/test/.../integration). Version épinglée explicitement : le BOM
 	// spring-boot-dependencies ne résout pas org.testcontainers:* tout seul
@@ -78,7 +81,7 @@ dependencies {
 	implementation 'org.flywaydb:flyway-database-postgresql'
 	implementation 'org.springframework.boot:spring-boot-flyway'
 
-	// Cache (Redis) — voir config.RedisCacheConfig
+	// Cache (Redis) — voir utilisateur.config.RedisCacheConfig
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 	implementation 'org.springframework.boot:spring-boot-starter-cache'
 	
@@ -98,7 +101,7 @@ dependencies {
 
 	// Navigateur headless — repli pour l'import via lien web quand la page dépend
 	// du JavaScript pour afficher son contenu (ex. dossier Google Drive public),
-	// voir service.document.HeadlessBrowserImportService. Version alignée avec
+	// voir importweb.service.HeadlessBrowserImportService. Version alignée avec
 	// le conteneur ghcr.io/browserless/chromium (docker-compose.yml) — le
 	// protocole de connexion "playwright.chromium().connect(...)" est un
 	// protocole interne à Playwright, PAS rétro/avant-compatible entre versions
@@ -137,7 +140,7 @@ dependencies {
     }
 
     // ZXing — génération du QR code de l'attestation d'archivage (voir
-    // service.document.AttestationPdfService)
+    // integrite.service.AttestationPdfService)
     implementation 'com.google.zxing:core:3.5.3'
     implementation 'com.google.zxing:javase:3.5.3'
 	

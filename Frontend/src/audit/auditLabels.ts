@@ -11,6 +11,7 @@ const LIBELLES: Record<string, string> = {
     UO_MEMBRE_AJOUTE: 'Membre ajouté à une UO', UO_MEMBRE_RETIRE: 'Membre retiré d\'une UO', UO_MEMBRE_TRANSFERE: 'Membre transféré',
     DOCUMENT_UPLOAD_REUSSI: 'Document archivé', DOCUMENT_UPLOAD_ECHOUE: 'Échec d\'archivage',
     DOCUMENT_NOUVELLE_VERSION: 'Nouvelle version', DOCUMENT_CORRUPTION_DETECTEE: 'Corruption détectée',
+    DOCUMENT_INTROUVABLE: 'Fichier introuvable', DOCUMENT_RETROUVE: 'Fichier retrouvé',
     DOCUMENT_SUPPRESSION_PLANIFIEE: 'Suppression planifiée', DOCUMENT_PLACE_CORBEILLE: 'Placé dans la corbeille',
     DOCUMENT_RESTAURE_CORBEILLE: 'Restauré depuis la corbeille', DOCUMENT_SUPPRIME_DEFINITIVEMENT: 'Supprimé définitivement',
     DOCUMENT_CONSULTE: 'Consulté', DOCUMENT_TELECHARGE: 'Téléchargé', DOCUMENT_RECHERCHE: 'Recherche effectuée',

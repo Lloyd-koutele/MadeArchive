@@ -12,24 +12,24 @@ const parseJwt = (token: string) => {
   } catch { return null; }
 };
 
-// Priorité des rôles : ADMIN > ADMIN_UO > EDITOR > USER — reflète la hiérarchie
+// Priorité des rôles : ADMIN > ADMIN_UO > ARCHIVISTE > USER — reflète la hiérarchie
 // des rôles côté serveur (SecurityConfig.roleHierarchy : ADMIN > ADMIN_UO > USER,
-// EDITOR > USER — ADMIN_UO est plus "élevé" qu'EDITOR, pas l'inverse).
+// ARCHIVISTE > USER — ADMIN_UO est plus "élevé" qu'ARCHIVISTE, pas l'inverse).
 const getPrimaryRole = (rolesString: string): string => {
   const rolesList = rolesString.split(',').map(r => r.trim());
   if (rolesList.includes('ADMIN')) return 'ADMIN';
   if (rolesList.includes('ADMIN_UO')) return 'ADMIN_UO';
-  if (rolesList.includes('EDITOR')) return 'EDITOR';
+  if (rolesList.includes('ARCHIVISTE')) return 'ARCHIVISTE';
   return 'USER';
 };
 
 // Seule source de vérité pour le mapping rôle → route — App.tsx (PrivateRoute)
 // la réutilise plutôt que de dupliquer sa propre copie (elles avaient fini par
-// diverger : /editeur ici vs /editor là-bas).
+// diverger : /archiviste ici vs /archiviste là-bas).
 export const ROUTES: Record<string, string> = {
   ADMIN: '/admin',
   ADMIN_UO: '/admin_uo',
-  EDITOR: '/editor',
+  ARCHIVISTE: '/archiviste',
   USER: '/user'
 };
 

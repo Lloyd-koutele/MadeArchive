@@ -43,23 +43,23 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import made.archive.config.HsmProperties;
-import made.archive.dto.ChaineAuditVerificationDto;
-import made.archive.entite.AuditAction;
-import made.archive.entite.AuditCible;
-import made.archive.entite.AuditChainSeal;
-import made.archive.entite.JournalAudit;
-import made.archive.exception.CleChaineAuditException;
-import made.archive.repository.AuditChainConfigRepository;
-import made.archive.repository.AuditChainSealRepository;
-import made.archive.repository.JournalAuditRepository;
-import made.archive.security.HsmKeyStoreService;
-import made.archive.security.PkiService;
-import made.archive.service.audit.AuditChainService;
-import made.archive.service.audit.RegistreScellementsService;
-import made.archive.service.document.HashService;
-import made.archive.service.document.HorodatageService;
-import made.archive.service.integrite.PreuveIntegriteService;
+import made.archive.cryptographie.config.HsmProperties;
+import made.archive.audit.dto.ChaineAuditVerificationDto;
+import made.archive.audit.entite.AuditAction;
+import made.archive.audit.entite.AuditCible;
+import made.archive.audit.entite.AuditChainSeal;
+import made.archive.audit.entite.JournalAudit;
+import made.archive.audit.exception.CleChaineAuditException;
+import made.archive.audit.repository.AuditChainConfigRepository;
+import made.archive.audit.repository.AuditChainSealRepository;
+import made.archive.audit.repository.JournalAuditRepository;
+import made.archive.cryptographie.service.HsmKeyStoreService;
+import made.archive.cryptographie.service.PkiService;
+import made.archive.audit.service.AuditChainService;
+import made.archive.audit.service.RegistreScellementsService;
+import made.archive.integrite.service.HashService;
+import made.archive.integrite.service.HorodatageService;
+import made.archive.integrite.service.PreuveIntegriteService;
 
 /**
  * Chaînage en continu (ordre = position attribuée au chaînage, pas l'id) et scellement RFC 3161
@@ -83,10 +83,10 @@ class AuditChainIntegrationTest
         DataRedisAutoConfiguration.class,
         DataRedisReactiveAutoConfiguration.class
     })
-    @EntityScan(basePackages = "made.archive.entite")
-    @EnableJpaRepositories(basePackages = "made.archive.repository")
+    @EntityScan(basePackages = "made.archive")
+    @EnableJpaRepositories(basePackages = "made.archive")
     @Import({ AuditChainService.class, HashService.class, HsmKeyStoreService.class, HsmProperties.class,
-              RegistreScellementsService.class, PkiService.class, made.archive.config.DossierPreuves.class })
+              RegistreScellementsService.class, PkiService.class, made.archive.integrite.config.DossierPreuves.class })
     static class Config {}
 
     /** HSM fichier réel (KeyStore PKCS12 temporaire) : la chaîne est testée avec une vraie clé HMAC et de vraies signatures. */
@@ -125,10 +125,10 @@ class AuditChainIntegrationTest
     @Autowired private AuditChainConfigRepository configuration;
     @Autowired private HsmKeyStoreService       hsm;
     @Autowired private PkiService               pki;
-    @Autowired private made.archive.service.audit.RegistreScellementsService registre;
+    @Autowired private made.archive.audit.service.RegistreScellementsService registre;
 
     @MockitoBean private HorodatageService horodatage;
-    @MockitoBean private made.archive.service.integrite.HorodatageVerificationService jetons;
+    @MockitoBean private made.archive.integrite.service.HorodatageVerificationService jetons;
 
     private int compteur;
 
@@ -319,8 +319,8 @@ class AuditChainIntegrationTest
         // Le TSA ne reconnaît (et n'atteste) que l'empreinte d'origine : il n'a jamais vu la nouvelle.
         when(jetons.verifier(any(), anyString())).thenAnswer(i ->
             empreinteHorodatee.equals(i.getArgument(1))
-                ? made.archive.service.integrite.HorodatageVerificationService.Etat.ATTESTE_ANCRE
-                : made.archive.service.integrite.HorodatageVerificationService.Etat.EMPREINTE_DIFFERENTE);
+                ? made.archive.integrite.service.HorodatageVerificationService.Etat.ATTESTE_ANCRE
+                : made.archive.integrite.service.HorodatageVerificationService.Etat.EMPREINTE_DIFFERENTE);
         assertThat(service.verifierChaine(null).isChaineIntacte()).as("avant l'attaque").isTrue();
 
         String nouveauBout = falsifierToutLeJournalAvecLesCles(cible, sceau);
@@ -333,8 +333,8 @@ class AuditChainIntegrationTest
         // Avec lui, le jeton du tiers atteste toujours l'empreinte d'origine : la falsification est révélée.
         when(jetons.verifier(any(), anyString())).thenAnswer(i ->
             empreinteHorodatee.equals(i.getArgument(1))
-                ? made.archive.service.integrite.HorodatageVerificationService.Etat.ATTESTE_ANCRE
-                : made.archive.service.integrite.HorodatageVerificationService.Etat.EMPREINTE_DIFFERENTE);
+                ? made.archive.integrite.service.HorodatageVerificationService.Etat.ATTESTE_ANCRE
+                : made.archive.integrite.service.HorodatageVerificationService.Etat.EMPREINTE_DIFFERENTE);
         ChaineAuditVerificationDto resultat = service.verifierChaine(null);
 
         assertThat(resultat.isChaineIntacte()).isFalse();
@@ -397,15 +397,15 @@ class AuditChainIntegrationTest
         String empreinteHorodatee = sceau.getDernierChainHash();
         when(jetons.verifier(any(), anyString())).thenAnswer(i ->
             empreinteHorodatee.equals(i.getArgument(1))
-                ? made.archive.service.integrite.HorodatageVerificationService.Etat.ATTESTE_ANCRE
-                : made.archive.service.integrite.HorodatageVerificationService.Etat.EMPREINTE_DIFFERENTE);
+                ? made.archive.integrite.service.HorodatageVerificationService.Etat.ATTESTE_ANCRE
+                : made.archive.integrite.service.HorodatageVerificationService.Etat.EMPREINTE_DIFFERENTE);
         assertThat(service.verifierChaine(null).isChaineIntacte()).as("avant l'attaque").isTrue();
 
         String nouveauBout = falsifierToutLeJournalAvecLesCles(cible, sceau);
         when(jetons.verifier(any(), anyString())).thenAnswer(i ->
             nouveauBout.equals(i.getArgument(1))
-                ? made.archive.service.integrite.HorodatageVerificationService.Etat.ATTESTE_ANCRE
-                : made.archive.service.integrite.HorodatageVerificationService.Etat.EMPREINTE_DIFFERENTE);
+                ? made.archive.integrite.service.HorodatageVerificationService.Etat.ATTESTE_ANCRE
+                : made.archive.integrite.service.HorodatageVerificationService.Etat.EMPREINTE_DIFFERENTE);
 
         assertThat(service.verifierChaine(null).isChaineIntacte())
             .as("falsification complète avec un horodatage valide de la nouvelle empreinte : non détectée").isTrue();

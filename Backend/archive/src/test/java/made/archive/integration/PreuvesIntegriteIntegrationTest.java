@@ -39,40 +39,40 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import made.archive.config.HsmProperties;
-import made.archive.entite.AuditAction;
-import made.archive.entite.AuditChainSeal;
-import made.archive.entite.AuditCible;
-import made.archive.entite.Document;
-import made.archive.entite.DocumentStatus;
-import made.archive.entite.IntegrityLevel;
-import made.archive.entite.JournalAudit;
-import made.archive.entite.Retention;
-import made.archive.entite.Role;
-import made.archive.entite.Role_Name;
-import made.archive.entite.SortFinal;
-import made.archive.entite.TypeAccess;
-import made.archive.entite.TypeDocument;
-import made.archive.entite.UniteOrganisationnelle;
-import made.archive.entite.User;
-import made.archive.repository.AncrageCatalogueRepository;
-import made.archive.repository.AuditChainSealRepository;
-import made.archive.repository.DocumentRepository;
-import made.archive.repository.JournalAuditRepository;
-import made.archive.repository.RoleRepository;
-import made.archive.repository.TypeDocumentRepository;
-import made.archive.repository.UniteOrganisationnelleRepository;
-import made.archive.repository.UserRepository;
-import made.archive.security.HsmKeyStoreService;
-import made.archive.security.PkiService;
-import made.archive.service.audit.AuditLogService;
-import made.archive.service.document.BlockchainService;
-import made.archive.service.document.HashService;
-import made.archive.service.document.HorodatageService;
-import made.archive.service.integrite.CatalogueAncrageService;
-import made.archive.service.integrite.HorodatageVerificationService;
-import made.archive.service.integrite.HorodatageVerificationService.Etat;
-import made.archive.service.integrite.PreuveIntegriteService;
+import made.archive.cryptographie.config.HsmProperties;
+import made.archive.audit.entite.AuditAction;
+import made.archive.audit.entite.AuditChainSeal;
+import made.archive.audit.entite.AuditCible;
+import made.archive.document.entite.Document;
+import made.archive.document.entite.DocumentStatus;
+import made.archive.integrite.entite.IntegrityLevel;
+import made.archive.audit.entite.JournalAudit;
+import made.archive.document.entite.Retention;
+import made.archive.utilisateur.entite.Role;
+import made.archive.utilisateur.entite.Role_Name;
+import made.archive.document.entite.SortFinal;
+import made.archive.document.entite.TypeAccess;
+import made.archive.document.entite.TypeDocument;
+import made.archive.organisation.entite.UniteOrganisationnelle;
+import made.archive.utilisateur.entite.User;
+import made.archive.integrite.repository.AncrageCatalogueRepository;
+import made.archive.audit.repository.AuditChainSealRepository;
+import made.archive.document.repository.DocumentRepository;
+import made.archive.audit.repository.JournalAuditRepository;
+import made.archive.utilisateur.repository.RoleRepository;
+import made.archive.document.repository.TypeDocumentRepository;
+import made.archive.organisation.repository.UniteOrganisationnelleRepository;
+import made.archive.utilisateur.repository.UserRepository;
+import made.archive.cryptographie.service.HsmKeyStoreService;
+import made.archive.cryptographie.service.PkiService;
+import made.archive.audit.service.AuditLogService;
+import made.archive.integrite.service.BlockchainService;
+import made.archive.integrite.service.HashService;
+import made.archive.integrite.service.HorodatageService;
+import made.archive.integrite.service.CatalogueAncrageService;
+import made.archive.integrite.service.HorodatageVerificationService;
+import made.archive.integrite.service.HorodatageVerificationService.Etat;
+import made.archive.integrite.service.PreuveIntegriteService;
 
 /**
  * Sur un vrai PostgreSQL : les déclencheurs de la migration V11 (preuves figées, journal et scellements en ajout
@@ -96,8 +96,8 @@ class PreuvesIntegriteIntegrationTest
         DataRedisAutoConfiguration.class,
         DataRedisReactiveAutoConfiguration.class
     })
-    @EntityScan(basePackages = "made.archive.entite")
-    @EnableJpaRepositories(basePackages = "made.archive.repository")
+    @EntityScan(basePackages = "made.archive")
+    @EnableJpaRepositories(basePackages = "made.archive")
     @Import({ CatalogueAncrageService.class, HashService.class })
     static class Config
     {
@@ -167,7 +167,7 @@ class PreuvesIntegriteIntegrationTest
             UniteOrganisationnelle uo = new UniteOrganisationnelle();
             uo.setNom("UO-Preuves");
             uo = uoRepository.save(uo);
-            Role role = roleRepository.save(new Role(null, Role_Name.EDITOR));
+            Role role = roleRepository.save(new Role(null, Role_Name.ARCHIVISTE));
             User u = new User();
             u.setNom("Nom"); u.setPrenom("Prenom"); u.setEmail("preuves@test.local"); u.setPassword("x"); u.setActif(true);
             u.setTelephone("+221700000001");

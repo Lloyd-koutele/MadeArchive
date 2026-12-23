@@ -28,10 +28,10 @@ const erreur = (error: any): never => {
     throw error.response?.data?.message ? new Error(error.response.data.message) : error;
 };
 
-/** GET /api/editor/plan-classement/uo/{uoId} — arbre complet du plan de l'UO (éditeur de cette UO). */
+/** GET /api/archiviste/plan-classement/uo/{uoId} — arbre complet du plan de l'UO (archiviste de cette UO). */
 export const getPlanClassement = async (uoId: number): Promise<PlanClassementNoeudDto[]> => {
     try {
-        return (await api.get(`/editor/plan-classement/uo/${uoId}`)).data;
+        return (await api.get(`/archiviste/plan-classement/uo/${uoId}`)).data;
     } catch (e) { return erreur(e); }
 };
 
@@ -48,7 +48,7 @@ export const creerArborescencePlanClassement = async (
     uoId: number, parentId: number | null, node: PlanClassementBrouillon,
 ): Promise<PlanClassementNoeudDto> => {
     try {
-        return (await api.post('/editor/plan-classement/arborescence', { uoId, parentId, node })).data;
+        return (await api.post('/archiviste/plan-classement/arborescence', { uoId, parentId, node })).data;
     } catch (e) { return erreur(e); }
 };
 
@@ -57,20 +57,20 @@ export const mettreAJourArborescencePlanClassement = async (
     id: number, node: PlanClassementBrouillon,
 ): Promise<PlanClassementNoeudDto> => {
     try {
-        return (await api.put(`/editor/plan-classement/${id}/arborescence`, node)).data;
+        return (await api.put(`/archiviste/plan-classement/${id}/arborescence`, node)).data;
     } catch (e) { return erreur(e); }
 };
 
 /** parentId null = déplacer à la racine du plan. */
 export const deplacerNoeudPlanClassement = async (id: number, parentId: number | null): Promise<void> => {
     try {
-        await api.put(`/editor/plan-classement/${id}/deplacer`, null, { params: parentId != null ? { parentId } : {} });
+        await api.put(`/archiviste/plan-classement/${id}/deplacer`, null, { params: parentId != null ? { parentId } : {} });
     } catch (e) { erreur(e); }
 };
 
 export const supprimerNoeudPlanClassement = async (id: number): Promise<void> => {
     try {
-        await api.delete(`/editor/plan-classement/${id}`);
+        await api.delete(`/archiviste/plan-classement/${id}`);
     } catch (e) { erreur(e); }
 };
 
@@ -81,7 +81,7 @@ export const supprimerNoeudPlanClassement = async (id: number): Promise<void> =>
  */
 export const rattacherTypeAActivite = async (typeId: number, noeudId: number | null): Promise<void> => {
     try {
-        await api.put(`/editor/plan-classement/types/${typeId}`, null, { params: noeudId != null ? { noeudId } : {} });
+        await api.put(`/archiviste/plan-classement/types/${typeId}`, null, { params: noeudId != null ? { noeudId } : {} });
     } catch (e) { erreur(e); }
 };
 

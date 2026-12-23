@@ -2,6 +2,8 @@ import api from '../api';
 
 export type NotificationType =
     | 'DOCUMENT_CORROMPU'
+    | 'DOCUMENT_INTROUVABLE'
+    | 'DOCUMENT_RETROUVE'
     | 'DOCUMENT_AJOUTE'
     | 'DOSSIER_CREE'
     | 'UO_CREEE'

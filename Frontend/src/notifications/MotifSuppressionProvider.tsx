@@ -33,7 +33,7 @@ interface Pending extends DemandeMotifOptions {
 const MotifContext = createContext<DemanderMotifFn | null>(null);
 
 /**
- * Demande à l'éditeur POURQUOI il supprime un document (erreur d'archivage / suppression légale /
+ * Demande à l'archiviste POURQUOI il supprime un document (erreur d'archivage / suppression légale /
  * autre + texte obligatoire) — remplace le simple confirm() de toute suppression. Même principe que
  * ConfirmProvider : montée une fois à la racine, API Promise (null = annulé).
  */

@@ -23,7 +23,7 @@ import VerificationIntegrite from '../components/VerificationIntegrite';
 import DocumentJournal from '../components/DocumentJournal';
 import ReclasserSection from '../components/ReclasserSection';
 import { hasRole } from '../auth/authService';
-import type { TypeDocumentDto as TypeDocumentEditorDto } from '../services/document/DocumentService';
+import type { TypeDocumentDto as TypeDocumentArchivisteDto } from '../services/document/DocumentService';
 import MetaDataField from './MetadaField';
 import type { DocumentListItemDto, DocumentDetailDto } from '../services/document/DocumentService';
 import { getTypeDocumentsVisibles } from '../services/document/TypedocumentService';
@@ -45,21 +45,21 @@ import '../Style/Admin/DocumentsArchivesPanel.css';
 // .docs-breadcrumb / .breadcrumb-back / .pdf-viewer-wrapper (lecteur PDF
 // intégré à la page, voir plus bas) — garanti disponible quel que soit le
 // tableau de bord qui monte ce composant.
-import '../Style/Editor/Editor.css';
+import '../Style/Archiviste/Archiviste.css';
 // .td-row-selected (surbrillance carte/ligne sélectionnée) — le menu
-// contextuel (.dossier-context-menu*) vient déjà d'Editor.css ci-dessus.
+// contextuel (.dossier-context-menu*) vient déjà d'Archiviste.css ci-dessus.
 import '../Style/document/Typedocument.css';
 
 interface DocumentsAccessiblesProps {
     uoId?: number | null;
     /**
      * Vue d'administration (Admin / Admin_UO) : consultation seule. Aucun bouton de gestion de document (corbeille,
-     * dossier, emplacement, accès, reclassement) n'est affiché, même si le compte porte aussi le rôle ÉDITEUR —
-     * ces actions se font depuis l'espace Éditeur.
+     * dossier, emplacement, accès, reclassement) n'est affiché, même si le compte porte aussi le rôle ARCHIVISTE —
+     * ces actions se font depuis l'espace Archiviste.
      */
     modeAdministration?: boolean;
-    /** true = monté dans l'interface ÉDITEUR : seule interface où l'on dépose une nouvelle version. */
-    modeEditeur?: boolean;
+    /** true = monté dans l'interface ARCHIVISTE : seule interface où l'on dépose une nouvelle version. */
+    modeArchiviste?: boolean;
 }
 
 /** Retire de ce qui est affiché toute possibilité de gérer un document (vue d'administration). */
@@ -81,6 +81,7 @@ const STATUS_LABELS: Record<string, string> = {
     PENDING:        'En attente',
     ACTIVE_WARNING: 'Avertissement',
     CORRUPTED:      'Corrompu',
+    MISSING:        'Introuvable',
     DELETED:        'Supprimé',
 };
 
@@ -89,6 +90,7 @@ const STATUS_CLASS: Record<string, string> = {
     PENDING:        'pending',
     ACTIVE_WARNING: 'warning',
     CORRUPTED:      'corrupted',
+    MISSING:        'missing',
     DELETED:        'deleted',
 };
 
@@ -126,7 +128,7 @@ const FILTRES_VIDES: Filtres = {
 // Composant principal
 // ─────────────────────────────────────────────────────────────────────────────
 
-function DocumentsAccessibles({ uoId = null, modeAdministration = false, modeEditeur = false }: DocumentsAccessiblesProps) {
+function DocumentsAccessibles({ uoId = null, modeAdministration = false, modeArchiviste = false }: DocumentsAccessiblesProps) {
     const notify = useNotify();
     const confirm = useConfirm();
     const demanderMotif = useDemandeMotif();
@@ -178,19 +180,19 @@ function DocumentsAccessibles({ uoId = null, modeAdministration = false, modeEdi
 
     // ── UO effective pour les modales de déplacement (arbre de dossiers,
     // liste des emplacements physiques) — le prop uoId (Admin/Admin UO
-    // pilotant une UO précise) prévaut ; à défaut (Éditeur consultant "les
+    // pilotant une UO précise) prévaut ; à défaut (Archiviste consultant "les
     // documents accessibles" sans UO explicite), sa PROPRE UO, résolue une
     // fois ici comme le fait déjà ImportDocuments.tsx. Sans portée pratique
-    // pour un Admin/Admin UO : ceux-ci ne sont jamais EDITOR, donc
+    // pour un Admin/Admin UO : ceux-ci ne sont jamais ARCHIVISTE, donc
     // peutGererCorbeille (et les prédicats identiques peutModifierDossier /
     // peutModifierEmplacement, voir DocumentService côté serveur) restent
     // toujours faux pour eux — ces modales ne s'ouvrent jamais dans leur cas. */
-    const [uoIdEditeur, setUoIdEditeur] = useState<number | null>(null);
+    const [uoIdArchiviste, setUoIdArchiviste] = useState<number | null>(null);
     useEffect(() => {
         if (uoId != null) return;
-        getMyUO().then((uo: { id?: number } | null) => setUoIdEditeur(uo?.id ?? null)).catch(() => setUoIdEditeur(null));
+        getMyUO().then((uo: { id?: number } | null) => setUoIdArchiviste(uo?.id ?? null)).catch(() => setUoIdArchiviste(null));
     }, [uoId]);
-    const uoIdEffectif = uoId ?? uoIdEditeur;
+    const uoIdEffectif = uoId ?? uoIdArchiviste;
 
     // ── Menu "..." compact (vue liste, écran réduit uniquement — voir
     // DocumentsArchivesPanel.css) : regroupe "Voir le PDF" et "Télécharger
@@ -698,7 +700,7 @@ function DocumentsAccessibles({ uoId = null, modeAdministration = false, modeEdi
     // handleContextMenuCard, qui ne l'ouvre jamais en vue liste). Overlay plein
     // écran transparent pour fermer au clic/clic-droit ailleurs, comme un menu
     // contextuel natif. Ancré juste au-dessus de la carte pour une sélection
-    // unique (dossier-context-menu-anchored, voir Editor.css) ; centré à
+    // unique (dossier-context-menu-anchored, voir Archiviste.css) ; centré à
     // l'écran pour une sélection multiple (dossier-context-menu-centre) —
     // aucune carte unique à désigner dans ce cas. ───────────────────────────
     // Rendu dans document.body (portail) : .main-content porte un transform (AdminDashboard.css) qui devient le repère des
@@ -870,10 +872,10 @@ function DocumentsAccessibles({ uoId = null, modeAdministration = false, modeEdi
                             </select>
                         </div>
 
-                        {/* Statut — réservé aux administrateurs et aux éditeurs, seuls à voir autre chose que des documents
+                        {/* Statut — réservé aux administrateurs et aux archivistes, seuls à voir autre chose que des documents
                             actifs (un simple utilisateur ne voit jamais un document corrompu). Seuls les statuts réellement
                             gérés par le système sont proposés : actif ou corrompu. */}
-                        {(hasRole('ADMIN') || hasRole('ADMIN_UO') || hasRole('EDITOR')) && (
+                        {(hasRole('ADMIN') || hasRole('ADMIN_UO') || hasRole('ARCHIVISTE')) && (
                             <div className="filtre-field">
                                 <select
                                     id="statut-select"
@@ -885,6 +887,7 @@ function DocumentsAccessibles({ uoId = null, modeAdministration = false, modeEdi
                                     <option value="">Tous les statuts</option>
                                     <option value="ACTIVE">Actif</option>
                                     <option value="CORRUPTED">Corrompu</option>
+                                    <option value="MISSING">Introuvable</option>
                                 </select>
                             </div>
                         )}
@@ -1133,7 +1136,7 @@ function DocumentsAccessibles({ uoId = null, modeAdministration = false, modeEdi
                                                 : <i className="fa-solid fa-file-pdf" />
                                             }
                                         </button>
-                                        {modeEditeur && peutDeposerVersion(doc) && (
+                                        {modeArchiviste && peutDeposerVersion(doc) && (
                                             <button
                                                 className="action-button"
                                                 onClick={() => setVersionSource(sourceDe(doc))}
@@ -1250,7 +1253,7 @@ function DocumentsAccessibles({ uoId = null, modeAdministration = false, modeEdi
                                                     }
                                                 </button>
 
-                                                {modeEditeur && peutDeposerVersion(doc) && (
+                                                {modeArchiviste && peutDeposerVersion(doc) && (
                                                     <button
                                                         className="action-button doc-actions-standalone"
                                                         onClick={() => setVersionSource(sourceDe(doc))}
@@ -1304,7 +1307,7 @@ function DocumentsAccessibles({ uoId = null, modeAdministration = false, modeEdi
                                                             >
                                                                 <i className="fa-solid fa-file-pdf" /> Télécharger
                                                             </button>
-                                                            {modeEditeur && peutDeposerVersion(doc) && (
+                                                            {modeArchiviste && peutDeposerVersion(doc) && (
                                                                 <button
                                                                     onClick={() => { closeCompactMenu(); setVersionSource(sourceDe(doc)); }}
                                                                     className="action-menu-item"
@@ -1465,7 +1468,7 @@ function DocumentDetailPanel({
 }) {
     const STATUS_LABELS: Record<string, string> = {
         ACTIVE: 'Actif', PENDING: 'En attente',
-        ACTIVE_WARNING: 'Avertissement', CORRUPTED: 'Corrompu', CORBEILLE: 'Dans la corbeille', DELETED: 'Supprimé',
+        ACTIVE_WARNING: 'Avertissement', CORRUPTED: 'Corrompu', MISSING: 'Introuvable', CORBEILLE: 'Dans la corbeille', DELETED: 'Supprimé',
     };
     return (
         <div className="doc-detail">
@@ -1492,6 +1495,7 @@ function DocumentDetailPanel({
                         <span>
                             Document dans la corbeille
                             {detail.statutAvantCorbeille === 'CORRUPTED' && ' — corrompu'}
+                            {detail.statutAvantCorbeille === 'MISSING' && ' — fichier introuvable'}
                             {detail.corruptionRaison ? ` (${detail.corruptionRaison})` : ''}
                         </span>
                     </div>
@@ -1519,11 +1523,16 @@ function DocumentDetailPanel({
             )}
 
             {/* Corrompu, pas encore envoyé à la corbeille. */}
-            {detail.status === 'CORRUPTED' && (
+            {(detail.status === 'CORRUPTED' || detail.status === 'MISSING') && (
                 <div className="corruption-banner">
                     <div className="corruption-banner-header">
                         <i className="fa-solid fa-triangle-exclamation" />
-                        <span>Document corrompu{detail.corruptionRaison ? ` — ${detail.corruptionRaison}` : ''}</span>
+                        <span>
+                            {detail.status === 'MISSING'
+                                ? 'Fichier introuvable dans le stockage — rien n\'indique qu\'il a été modifié ; '
+                                  + 'le document redeviendra actif s\'il est retrouvé intact au prochain contrôle'
+                                : `Document corrompu${detail.corruptionRaison ? ` — ${detail.corruptionRaison}` : ''}`}
+                        </span>
                     </div>
 
                     {detail.peutGererCorbeille && (
@@ -1546,7 +1555,7 @@ function DocumentDetailPanel({
             {/* Document sain, pas dans la corbeille — suppression volontaire
                 disponible pour n'importe quel document, plus seulement un
                 corrompu. */}
-            {detail.status !== 'CORRUPTED' && detail.status !== 'CORBEILLE' && detail.peutGererCorbeille && (
+            {detail.status !== 'CORRUPTED' && detail.status !== 'MISSING' && detail.status !== 'CORBEILLE' && detail.peutGererCorbeille && (
                 <div className="details-row">
                     <button
                         type="button"
@@ -1644,8 +1653,8 @@ function DocumentDetailPanel({
                 </div>
             )}
 
-            {/* Journal réservé aux ADMIN, ADMIN_UO et EDITOR — le serveur le refuse aux autres (403/erreur). */}
-            {(hasRole('ADMIN') || hasRole('ADMIN_UO') || hasRole('EDITOR')) && (
+            {/* Journal réservé aux ADMIN, ADMIN_UO et ARCHIVISTE — le serveur le refuse aux autres (403/erreur). */}
+            {(hasRole('ADMIN') || hasRole('ADMIN_UO') || hasRole('ARCHIVISTE')) && (
                 <DocumentJournal documentId={detail.documentId} />
             )}
         </div>
@@ -1672,7 +1681,7 @@ function MetaDataEditSection({
 }) {
     const notify = useNotify();
     const [editing, setEditing] = useState(false);
-    const [typeDef, setTypeDef] = useState<TypeDocumentEditorDto | null>(null);
+    const [typeDef, setTypeDef] = useState<TypeDocumentArchivisteDto | null>(null);
     const [loadingType, setLoadingType] = useState(false);
     const [values, setValues] = useState<Record<string, string>>({});
     const [saving, setSaving] = useState(false);
@@ -1781,7 +1790,7 @@ function MetaDataEditSection({
 }
 
 // EmplacementPhysiqueSection : voir components/EmplacementPhysiqueSection.tsx
-// — partagé avec Editor/MesDocumentsEditor.tsx, plus de copie locale ici.
+// — partagé avec Archiviste/MesDocumentsArchiviste.tsx, plus de copie locale ici.
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Sous-composant : bascule PUBLIC ↔ PRIVÉ après coup
@@ -1843,6 +1852,6 @@ function AccesToggleSection({
 }
 
 // DossierAttachSection : voir components/DossierAttachSection.tsx — partagé
-// avec Editor/MesDocumentsEditor.tsx, plus de copie locale ici.
+// avec Archiviste/MesDocumentsArchiviste.tsx, plus de copie locale ici.
 
 export default DocumentsAccessibles;

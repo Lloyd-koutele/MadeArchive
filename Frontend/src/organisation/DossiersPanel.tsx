@@ -46,24 +46,24 @@ import '../Style/Admin/DossiersPanel.css';
 // réutilisent telles quelles les classes de "Mes documents"/"Documents
 // accessibles" (.folders-grid, .documents-grid, .doc-grid-card...) — importé
 // ici pour que ces styles soient disponibles quel que soit le tableau de
-// bord (Admin/Admin UO/User/Éditeur) qui monte ce panneau.
-import '../Style/Editor/Editor.css';
+// bord (Admin/Admin UO/User/Archiviste) qui monte ce panneau.
+import '../Style/Archiviste/Archiviste.css';
 // Barre de filtres (.filtres-panel, .filtre-field...) — même style que celle
 // de "Documents accessibles".
 import '../Style/document/Filtre.css';
 
 interface DossiersPanelProps {
     uoId: number | null;
-    /** Affiche le bouton de création — réservé à ROLE_EDITOR (vérifié aussi côté serveur). */
+    /** Affiche le bouton de création — réservé à ROLE_ARCHIVISTE (vérifié aussi côté serveur). */
     canCreate?: boolean;
     /** Lien profond — ouvre directement ce dossier (et, si fourni, descend
      *  jusqu'au type de document indiqué) au montage, au lieu de partir de la
      *  racine. Utilisé par PhysicalLocationsPanel ("Ouvrir dans l'emplacement"
-     *  depuis un nœud physique — voir EditorDasboard). Consommé une seule
+     *  depuis un nœud physique — voir ArchivisteDasboard). Consommé une seule
      *  fois : onInitialDossierConsumed prévient l'appelant pour qu'il efface
      *  sa valeur, sinon ce panneau se remonte sur cette même cible à chaque
      *  réaffichage de l'onglet "Dossiers" (il démonte/remonte entre deux
-     *  onglets, voir EditorDasboard). */
+     *  onglets, voir ArchivisteDasboard). */
     initialDossierId?: number | null;
     initialTypeDocumentId?: number | null;
     onInitialDossierConsumed?: () => void;
@@ -74,6 +74,7 @@ const STATUS_LABELS: Record<string, string> = {
     PENDING:        'En attente',
     ACTIVE_WARNING: 'Avertissement',
     CORRUPTED:      'Corrompu',
+    MISSING:        'Introuvable',
     DELETED:        'Supprimé',
 };
 
@@ -82,6 +83,7 @@ const STATUS_CLASS: Record<string, string> = {
     PENDING:        'pending',
     ACTIVE_WARNING: 'warning',
     CORRUPTED:      'corrupted',
+    MISSING:        'missing',
     DELETED:        'deleted',
 };
 
@@ -91,7 +93,7 @@ function formatDate(iso: string | null): string {
     catch { return iso; }
 }
 
-// Même teinte que les dossiers de "Mes documents" — voir MesDocumentsEditor.tsx.
+// Même teinte que les dossiers de "Mes documents" — voir MesDocumentsArchiviste.tsx.
 /** « A / B / C » → « A / B » : la lignée des parents d'un dossier, sans lui (DossierDetailDto.cheminComplet, racine en premier). */
 const cheminDesParents = (cheminComplet: string): string => {
     const segments = cheminComplet.split(' / ');
@@ -212,7 +214,7 @@ function DossiersPanel({ uoId, canCreate = true, initialDossierId = null, initia
     type ViewMode = 'list' | 'grid';
     const [docsViewMode, setDocsViewMode] = useState<ViewMode>('grid');
 
-    // Aperçus PDF pour la vue grille — même logique que MesDocumentsEditor/
+    // Aperçus PDF pour la vue grille — même logique que MesDocumentsArchiviste/
     // DocumentsAccessible : chargés à la demande, uniquement en vue grille.
     const [previews, setPreviews] = useState<Record<string, string>>({});
     const [previewsEnCours, setPreviewsEnCours] = useState<Set<string>>(new Set());
@@ -506,8 +508,8 @@ function DossiersPanel({ uoId, canCreate = true, initialDossierId = null, initia
         getDossierDetail(dossierActif.id).then(setDossierActif).catch(() => {});
     };
 
-    // Gestion (archiver, modifier, retirer un type…) : réservée à l'éditeur. Un compte
-    // admin/admin_uo qui cumule le rôle EDITOR garde l'interface d'administration en
+    // Gestion (archiver, modifier, retirer un type…) : réservée à l'archiviste. Un compte
+    // admin/admin_uo qui cumule le rôle ARCHIVISTE garde l'interface d'administration en
     // lecture seule (canCreate=false) — la permission serveur reste inchangée.
     const peutGererTypes = canCreate && !!dossierActif?.peutGererTypes;
 
@@ -641,7 +643,7 @@ function DossiersPanel({ uoId, canCreate = true, initialDossierId = null, initia
     };
 
     // Sur Mac, Ctrl+clic est un clic droit (événement contextmenu, jamais click) : il doit se comporter comme le
-    // Ctrl+clic des autres systèmes — sélection multiple, menu à côté de la dernière carte. Réservé à l'éditeur
+    // Ctrl+clic des autres systèmes — sélection multiple, menu à côté de la dernière carte. Réservé à l'archiviste
     // (canCreate) — en lecture seule (admin) aucun menu de gestion.
     const handleContextMenuDossier = (e: React.MouseEvent, dossierId: number) => {
         e.preventDefault();
@@ -732,7 +734,7 @@ function DossiersPanel({ uoId, canCreate = true, initialDossierId = null, initia
     //   - le bouton "retour" du fil d'Ariane (vue "types" uniquement) →
     //     remonte au parent du dossier actuellement ouvert.
     // Avant tout déplacement effectif, un aperçu (previsualiserDeplacement)
-    // détermine s'il faut alerter l'éditeur (passage forcé en privé, ou
+    // détermine s'il faut alerter l'archiviste (passage forcé en privé, ou
     // membres divergents entre les deux groupes d'accès — voir recap confirmé).
     // Glisser une carte qui fait partie de la sélection multiple courante
     // déplace TOUTE la sélection ; glisser une carte hors sélection déplace
@@ -1034,7 +1036,7 @@ function DossiersPanel({ uoId, canCreate = true, initialDossierId = null, initia
         setDocuments([]);
     };
 
-    // Aperçus PDF pour la vue grille — même schéma que MesDocumentsEditor/DocumentsAccessible.
+    // Aperçus PDF pour la vue grille — même schéma que MesDocumentsArchiviste/DocumentsAccessible.
     useEffect(() => {
         if (docsViewMode !== 'grid' || documents.length === 0) return;
         let annule = false;
@@ -2059,7 +2061,7 @@ function DossiersPanel({ uoId, canCreate = true, initialDossierId = null, initia
 // dossiers, voir recap), une seule fois plutôt que dupliquée à chaque niveau.
 // Réutilise TELLE QUELLE l'icône des cartes "type de document" (onglet +
 // corps chocolat + pochette de verre dépoli, voir .folder-icon-wrap/
-// .folder-tab/.folder-back/.glass-pocket dans Editor.css) — seule différence :
+// .folder-tab/.folder-back/.glass-pocket dans Archiviste.css) — seule différence :
 // pas de .document-sheet (la feuille blanche), et une petite étiquette
 // "Dossier" en bas-droite (voir .folder-type-badge) plutôt que la pastille de
 // comptage en haut-droite d'un type. Un dossier peut désormais contenir
@@ -2072,7 +2074,7 @@ interface DossierCardProps {
     /** Clic normal = ouvrir ; Cmd/Ctrl+clic = bascule la sélection (voir DossiersPanel.handleClickDossierCard). */
     onClick: (e: React.MouseEvent) => void;
     onContextMenuCarte?: (e: React.MouseEvent) => void;
-    /** true = glisser-déposer activé (réservé à l'éditeur, voir DossiersPanel.canCreate). */
+    /** true = glisser-déposer activé (réservé à l'archiviste, voir DossiersPanel.canCreate). */
     draggable?: boolean;
     isDragging?: boolean;
     isDragOver?: boolean;

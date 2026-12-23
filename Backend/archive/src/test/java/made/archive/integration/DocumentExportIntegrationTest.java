@@ -29,29 +29,29 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import made.archive.config.DocumentExportProperties;
-import made.archive.dto.ExportApercuDocumentDto;
-import made.archive.dto.ExportApercuRequestDto;
-import made.archive.entite.Document;
-import made.archive.entite.DocumentStatus;
-import made.archive.entite.GroupeAccess;
-import made.archive.entite.Retention;
-import made.archive.entite.Role;
-import made.archive.entite.Role_Name;
-import made.archive.entite.TypeAccess;
-import made.archive.entite.TypeDocument;
-import made.archive.entite.UniteOrganisationnelle;
-import made.archive.entite.User;
-import made.archive.repository.DocumentRepository;
-import made.archive.repository.GroupeAccessRepository;
-import made.archive.repository.RoleRepository;
-import made.archive.repository.TypeDocumentRepository;
-import made.archive.repository.UniteOrganisationnelleRepository;
-import made.archive.repository.UserRepository;
-import made.archive.service.document.DocumentExportService;
-import made.archive.service.notification.NotificationService;
-import made.archive.service.audit.AuditLogService;
-import made.archive.service.organisation.UniteOrganisationnelleService;
+import made.archive.export.config.DocumentExportProperties;
+import made.archive.export.dto.ExportApercuDocumentDto;
+import made.archive.export.dto.ExportApercuRequestDto;
+import made.archive.document.entite.Document;
+import made.archive.document.entite.DocumentStatus;
+import made.archive.document.entite.GroupeAccess;
+import made.archive.document.entite.Retention;
+import made.archive.utilisateur.entite.Role;
+import made.archive.utilisateur.entite.Role_Name;
+import made.archive.document.entite.TypeAccess;
+import made.archive.document.entite.TypeDocument;
+import made.archive.organisation.entite.UniteOrganisationnelle;
+import made.archive.utilisateur.entite.User;
+import made.archive.document.repository.DocumentRepository;
+import made.archive.document.repository.GroupeAccessRepository;
+import made.archive.utilisateur.repository.RoleRepository;
+import made.archive.document.repository.TypeDocumentRepository;
+import made.archive.organisation.repository.UniteOrganisationnelleRepository;
+import made.archive.utilisateur.repository.UserRepository;
+import made.archive.export.service.DocumentExportService;
+import made.archive.notification.service.NotificationService;
+import made.archive.audit.service.AuditLogService;
+import made.archive.organisation.service.UniteOrganisationnelleService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -94,8 +94,8 @@ class DocumentExportIntegrationTest
         DataRedisAutoConfiguration.class,
         DataRedisReactiveAutoConfiguration.class
     })
-    @EntityScan(basePackages = "made.archive.entite")
-    @EnableJpaRepositories(basePackages = "made.archive.repository")
+    @EntityScan(basePackages = "made.archive")
+    @EnableJpaRepositories(basePackages = "made.archive")
     static class TestJpaConfig
     {
         // DocumentExportService DOIT être un vrai bean Spring, pas construit à
@@ -117,7 +117,7 @@ class DocumentExportIntegrationTest
         {
             return new DocumentExportService(
                 documentRepository,
-                org.mockito.Mockito.mock(made.archive.repository.ExportJobRepository.class),
+                org.mockito.Mockito.mock(made.archive.export.repository.ExportJobRepository.class),
                 uniteOrganisationnelleService,
                 org.mockito.Mockito.mock(NotificationService.class),
                 org.mockito.Mockito.mock(AuditLogService.class),
@@ -135,9 +135,9 @@ class DocumentExportIntegrationTest
     @Autowired private RoleRepository roleRepository;
     @Autowired private TypeDocumentRepository typeDocumentRepository;
     @Autowired private GroupeAccessRepository groupeAccessRepository;
-    @Autowired private made.archive.repository.DossierRepository dossierRepository;
-    @Autowired private made.archive.repository.PhysicalLocationRepository physicalLocationRepository;
-    @Autowired private made.archive.repository.PlanClassementNoeudRepository planClassementNoeudRepository;
+    @Autowired private made.archive.classement.repository.DossierRepository dossierRepository;
+    @Autowired private made.archive.classement.repository.PhysicalLocationRepository physicalLocationRepository;
+    @Autowired private made.archive.classement.repository.PlanClassementNoeudRepository planClassementNoeudRepository;
     @Autowired private DocumentExportService documentExportService;
     @Autowired private UniteOrganisationnelleService uniteOrganisationnelleServiceMock;
 
@@ -149,14 +149,14 @@ class DocumentExportIntegrationTest
         UniteOrganisationnelle uo2 = uoRepository.save(nouvelleUo("UO-Deux")); // hors périmètre demandé
 
         Role roleAdmin = roleRepository.save(new Role(null, Role_Name.ADMIN));
-        Role roleEditor = roleRepository.save(new Role(null, Role_Name.EDITOR));
+        Role roleArchiviste = roleRepository.save(new Role(null, Role_Name.ARCHIVISTE));
 
         User admin = userRepository.save(nouvelUtilisateur("admin@test.local", roleAdmin));
-        User autreEditeur = userRepository.save(nouvelUtilisateur("autre@test.local", roleEditor));
+        User autreArchiviste = userRepository.save(nouvelUtilisateur("autre@test.local", roleArchiviste));
 
         TypeDocument type = typeDocumentRepository.save(nouveauTypeDocument(uo1, admin));
 
-        GroupeAccess groupePrive = groupeAccessRepository.save(nouveauGroupe(List.of(autreEditeur)));
+        GroupeAccess groupePrive = groupeAccessRepository.save(nouveauGroupe(List.of(autreArchiviste)));
 
         // ── Documents : public (UO1), privé sans l'admin comme membre (UO1),
         //    supprimé (UO1, doit être exclu), et dans une AUTRE UO (UO2, hors
@@ -200,7 +200,7 @@ class DocumentExportIntegrationTest
         User admin = userRepository.save(nouvelUtilisateur("enrichi@test.local", roleAdmin));
 
         TypeDocument type = nouveauTypeDocument(uo, admin);
-        type.getRetention().setSortFinal(made.archive.entite.SortFinal.DETRUIRE);
+        type.getRetention().setSortFinal(made.archive.document.entite.SortFinal.DETRUIRE);
         type = typeDocumentRepository.save(type);
 
         Document doc = nouveauDocument("Avec preuves", TypeAccess.PUBLIC, uo, type, admin, null, DocumentStatus.ACTIVE);
@@ -212,20 +212,20 @@ class DocumentExportIntegrationTest
         Document nu = documentRepository.save(
             nouveauDocument("Sans preuves", TypeAccess.PUBLIC, uo, type, admin, null, DocumentStatus.ACTIVE));
 
-        List<made.archive.dto.DocumentExportRow> rows =
+        List<made.archive.document.dto.DocumentExportRow> rows =
             documentRepository.findAllByIdPourExport(List.of(docAvec.getId(), nu.getId()));
 
         assertThat(rows).hasSize(2);
-        made.archive.dto.DocumentExportRow avec = rows.stream()
+        made.archive.document.dto.DocumentExportRow avec = rows.stream()
             .filter(r -> r.id().equals(docAvec.getId())).findFirst().orElseThrow();
         assertThat(avec.pdfaSha256()).isEqualTo(docAvec.getPdfaSha256());
         assertThat(avec.originalSha256()).isEqualTo(docAvec.getOriginalSha256());
         assertThat(avec.horodatageToken()).containsExactly(1, 2, 3);
         assertThat(avec.pkiSignature()).isEqualTo("c2lnbmF0dXJl");
         assertThat(avec.retentionYears()).isEqualTo(10L);
-        assertThat(avec.sortFinal()).isEqualTo(made.archive.entite.SortFinal.DETRUIRE);
+        assertThat(avec.sortFinal()).isEqualTo(made.archive.document.entite.SortFinal.DETRUIRE);
 
-        made.archive.dto.DocumentExportRow sans = rows.stream()
+        made.archive.document.dto.DocumentExportRow sans = rows.stream()
             .filter(r -> r.id().equals(nu.getId())).findFirst().orElseThrow();
         assertThat(sans.horodatageToken()).isNull();
         assertThat(sans.pkiSignature()).isNull();
@@ -240,20 +240,20 @@ class DocumentExportIntegrationTest
         TypeDocument type = typeDocumentRepository.save(nouveauTypeDocument(uo, admin));
 
         // Dossiers imbriqués : Année 2025 - 2026 > DGI > M1
-        made.archive.entite.Dossier annee = dossierRepository.save(nouveauDossier("Année 2025 - 2026", null, uo, admin));
-        made.archive.entite.Dossier dgi = dossierRepository.save(nouveauDossier("DGI", annee, uo, admin));
-        made.archive.entite.Dossier m1 = dossierRepository.save(nouveauDossier("M1", dgi, uo, admin));
+        made.archive.classement.entite.Dossier annee = dossierRepository.save(nouveauDossier("Année 2025 - 2026", null, uo, admin));
+        made.archive.classement.entite.Dossier dgi = dossierRepository.save(nouveauDossier("DGI", annee, uo, admin));
+        made.archive.classement.entite.Dossier m1 = dossierRepository.save(nouveauDossier("M1", dgi, uo, admin));
 
         // Emplacement physique : Bâtiment A > Carton A
-        made.archive.entite.PhysicalLocation batiment = physicalLocationRepository.save(nouvelEmplacement("Bâtiment A", null, uo, admin));
-        made.archive.entite.PhysicalLocation carton = physicalLocationRepository.save(nouvelEmplacement("Carton A", batiment, uo, admin));
+        made.archive.classement.entite.PhysicalLocation batiment = physicalLocationRepository.save(nouvelEmplacement("Bâtiment A", null, uo, admin));
+        made.archive.classement.entite.PhysicalLocation carton = physicalLocationRepository.save(nouvelEmplacement("Carton A", batiment, uo, admin));
 
         Document doc = nouveauDocument("Bulletin", TypeAccess.PUBLIC, uo, type, admin, null, DocumentStatus.ACTIVE);
         doc.setDossier(m1);
         doc.setPhysicalLocation(carton);
         final Document saved = documentRepository.save(doc);
 
-        made.archive.dto.DocumentExportRow row = documentRepository.findAllByIdPourExport(List.of(saved.getId())).get(0);
+        made.archive.document.dto.DocumentExportRow row = documentRepository.findAllByIdPourExport(List.of(saved.getId())).get(0);
         assertThat(row.dossierId()).isEqualTo(m1.getId());
         assertThat(row.physicalLocationId()).isEqualTo(carton.getId());
 
@@ -272,10 +272,10 @@ class DocumentExportIntegrationTest
 
     // ── Fixtures ─────────────────────────────────────────────────────────
 
-    private made.archive.entite.Dossier nouveauDossier(String nom, made.archive.entite.Dossier parent,
+    private made.archive.classement.entite.Dossier nouveauDossier(String nom, made.archive.classement.entite.Dossier parent,
                                                        UniteOrganisationnelle uo, User createur)
     {
-        made.archive.entite.Dossier d = new made.archive.entite.Dossier();
+        made.archive.classement.entite.Dossier d = new made.archive.classement.entite.Dossier();
         d.setNom(nom);
         d.setParent(parent);
         d.setUniteOrganisationnelle(uo);
@@ -284,10 +284,10 @@ class DocumentExportIntegrationTest
         return d;
     }
 
-    private made.archive.entite.PhysicalLocation nouvelEmplacement(String nom, made.archive.entite.PhysicalLocation parent,
+    private made.archive.classement.entite.PhysicalLocation nouvelEmplacement(String nom, made.archive.classement.entite.PhysicalLocation parent,
                                                                    UniteOrganisationnelle uo, User createur)
     {
-        made.archive.entite.PhysicalLocation l = new made.archive.entite.PhysicalLocation();
+        made.archive.classement.entite.PhysicalLocation l = new made.archive.classement.entite.PhysicalLocation();
         l.setName(nom);
         l.setParent(parent);
         l.setUniteOrganisationnelle(uo);
@@ -330,7 +330,7 @@ class DocumentExportIntegrationTest
         // Retention.createAt est @NotNull — l'initialisateur par défaut du champ
         // (LocalDateTime.now()) est écrasé par ce constructeur @AllArgsConstructor
         // dès qu'on lui passe explicitement les arguments, null y compris.
-        type.setRetention(new Retention(null, 10L, 0L, LocalDateTime.now(), made.archive.entite.SortFinal.CONSERVER));
+        type.setRetention(new Retention(null, 10L, 0L, LocalDateTime.now(), made.archive.document.entite.SortFinal.CONSERVER));
         type.setUniteOrganisationnelle(uo);
         type.setUser(createur); // @NotNull — oublié à l'écriture initiale, voir 5.10.3
         return type;
@@ -360,7 +360,7 @@ class DocumentExportIntegrationTest
         d.setPdfaSha256(UUID.randomUUID().toString().replace("-", "").repeat(2).substring(0, 64));
         d.setStorageKey("pdfa/test/" + UUID.randomUUID() + ".pdf");
         d.setStatus(status);
-        d.setIntegrityLevel(made.archive.entite.IntegrityLevel.STANDARD);
+        d.setIntegrityLevel(made.archive.integrite.entite.IntegrityLevel.STANDARD);
         d.setUniteOrganisationnelle(uo);
         d.setTypeDocument(type);
         d.setUploadedBy(uploadedBy);

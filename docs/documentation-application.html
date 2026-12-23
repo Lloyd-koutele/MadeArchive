@@ -387,12 +387,12 @@
     <section id="vue-ensemble">
       <h2><span class="section-num">00</span>Vue d'ensemble</h2>
       <p>MadeArchive numérise et archive des documents institutionnels (factures, contrats, correspondances…) avec une exigence centrale : prouver, des années plus tard, qu'un document n'a pas été altéré depuis son archivage. Chaque document suit le même principe — la base de données PostgreSQL est la source de vérité, Meilisearch n'intervient que pour la recherche plein texte, et MinIO ne stocke que le PDF/A final, chiffré.</p>
-      <p>L'organisation est hiérarchique : des Unités Organisationnelles (UO) emboîtées, chacune avec ses éditeurs, ses types de documents et ses règles d'accès public/privé.</p>
+      <p>L'organisation est hiérarchique : des Unités Organisationnelles (UO) emboîtées, chacune avec ses archivistes, ses types de documents et ses règles d'accès public/privé.</p>
     </section>
 
     <section id="roles">
       <h2><span class="section-num">01</span>Rôles &amp; permissions</h2>
-      <p>Quatre rôles, hérités en cascade (<span class="pill">ADMIN</span> ⊃ <span class="pill">ADMIN_UO</span> ⊃ <span class="pill">EDITOR</span> ⊃ <span class="pill">USER</span>) — un rôle supérieur hérite automatiquement de tous les droits des rôles inférieurs.</p>
+      <p>Quatre rôles, hérités en cascade (<span class="pill">ADMIN</span> ⊃ <span class="pill">ADMIN_UO</span> ⊃ <span class="pill">ARCHIVISTE</span> ⊃ <span class="pill">USER</span>) — un rôle supérieur hérite automatiquement de tous les droits des rôles inférieurs.</p>
       <div class="role-grid">
         <div class="role-card">
           <div class="role-name">ADMIN</div>
@@ -403,7 +403,7 @@
           <p>Autorité restreinte à son UO et aux UO descendantes — gestion des membres, des emplacements physiques, lecture élargie de l'audit et de la corbeille sur son périmètre.</p>
         </div>
         <div class="role-card">
-          <div class="role-name">EDITOR</div>
+          <div class="role-name">ARCHIVISTE</div>
           <p>Seul rôle habilité à archiver — nécessite une clé PKI active. Gère ses propres documents, projets, et leur confidentialité.</p>
         </div>
         <div class="role-card">
@@ -420,7 +420,7 @@
         <div class="step"><b>Upload</b><span>docx, odt, jpg, pdf…</span></div>
         <div class="step"><b>OCR + suggestions</b><span>métadonnées pré-remplies</span></div>
         <div class="step"><b>Conversion PDF/A-3b</b><span>LibreOffice + PDFBox</span></div>
-        <div class="step"><b>Signature PKI</b><span>clé HSM de l'éditeur</span></div>
+        <div class="step"><b>Signature PKI</b><span>clé HSM de l'archiviste</span></div>
         <div class="step"><b>Chiffrement</b><span>AES-256-GCM</span></div>
         <div class="step"><b>Archivage MinIO</b><span>ACTIVE</span></div>
       </div>
@@ -448,7 +448,7 @@
       <h2><span class="section-num">05</span>Utilisateurs</h2>
       <div class="feature">
         <h3>Suppression à deux temps <span class="roles">ADMIN, ADMIN_UO</span></h3>
-        <p>Demander la suppression d'un compte le désactive immédiatement (mot de passe invalidé, clé PKI révoquée si éditeur) mais ne l'efface pas tout de suite : un délai de grâce de 2 jours précède la purge définitive, annulable entre-temps. Exception : un compte qui ne s'est <em>jamais</em> connecté est supprimé immédiatement (rien à protéger).</p>
+        <p>Demander la suppression d'un compte le désactive immédiatement (mot de passe invalidé, clé PKI révoquée si archiviste) mais ne l'efface pas tout de suite : un délai de grâce de 2 jours précède la purge définitive, annulable entre-temps. Exception : un compte qui ne s'est <em>jamais</em> connecté est supprimé immédiatement (rien à protéger).</p>
         <div class="callout why"><span class="lbl">Pourquoi</span> Une suppression instantanée et irréversible expose à l'erreur humaine ou à un admin malveillant qui détruirait des comptes sans recours. Le délai de grâce laisse le temps d'annuler.</div>
       </div>
       <div class="feature">
@@ -461,9 +461,9 @@
     <section id="pipeline">
       <h2><span class="section-num">06</span>Pipeline d'archivage</h2>
       <div class="feature">
-        <h3>Upload en deux phases <span class="roles">EDITOR</span></h3>
-        <p>Phase 1 (aperçu) : le fichier est converti, OCRisé, ses métadonnées suggérées — rien n'est encore écrit en base. Phase 2 (finalisation) : l'éditeur valide/corrige les métadonnées, et seulement alors le document est signé, chiffré et stocké.</p>
-        <div class="callout why"><span class="lbl">Pourquoi</span> Séparer aperçu et finalisation évite d'archiver un document avec des métadonnées fausses ou incomplètes — l'éditeur voit et corrige avant que l'archivage devienne définitif.</div>
+        <h3>Upload en deux phases <span class="roles">ARCHIVISTE</span></h3>
+        <p>Phase 1 (aperçu) : le fichier est converti, OCRisé, ses métadonnées suggérées — rien n'est encore écrit en base. Phase 2 (finalisation) : l'archiviste valide/corrige les métadonnées, et seulement alors le document est signé, chiffré et stocké.</p>
+        <div class="callout why"><span class="lbl">Pourquoi</span> Séparer aperçu et finalisation évite d'archiver un document avec des métadonnées fausses ou incomplètes — l'archiviste voit et corrige avant que l'archivage devienne définitif.</div>
       </div>
       <div class="feature">
         <h3>Conversion universelle vers PDF/A-3b</h3>
@@ -484,7 +484,7 @@
     <section id="import-lot">
       <h2><span class="section-num">08</span>Import en lot &amp; import web</h2>
       <div class="feature">
-        <h3>Archivage d'un même type par lot <span class="roles">EDITOR</span></h3>
+        <h3>Archivage d'un même type par lot <span class="roles">ARCHIVISTE</span></h3>
         <p>Jusqu'à 10 000 fichiers en une seule sélection (dossier entier), tous du même type de document, chacun traité indépendamment — un fichier en erreur n'interrompt pas le lot, il est simplement exclu de l'archivage final. Un aperçu avant archivage permet de retirer un fichier du lot sans le supprimer du disque.</p>
         <div class="callout why"><span class="lbl">Pourquoi</span> Un archivage rétroactif porte souvent sur des milliers de documents déjà numérisés — les faire passer un par un serait impraticable.</div>
       </div>
@@ -511,8 +511,8 @@
         <p>Un second hash, distinct du premier, est calculé sur le PDF/A final (après conversion), en clair, avant chiffrement. C'est celui qui compte une fois le fichier original jeté — c'est lui qu'on recalcule pour vérifier qu'aucun bit du fichier réellement conservé n'a changé.</p>
       </div>
       <div class="feature">
-        <h3>Signature PKI (HSM) <span class="roles">EDITOR actif</span></h3>
-        <p>Le hash du PDF/A est signé avec la clé privée <em>personnelle</em> de l'éditeur qui archive, conservée dans un HSM (module de sécurité matériel, ici simulé par un fichier keystore) — la clé privée ne sort jamais du HSM, seule la signature en ressort.</p>
+        <h3>Signature PKI (HSM) <span class="roles">ARCHIVISTE actif</span></h3>
+        <p>Le hash du PDF/A est signé avec la clé privée <em>personnelle</em> de l'archiviste qui archive, conservée dans un HSM (module de sécurité matériel, ici simulé par un fichier keystore) — la clé privée ne sort jamais du HSM, seule la signature en ressort.</p>
         <div class="callout why"><span class="lbl">Pourquoi</span> La signature identifie nommément QUI a archivé le document et engage sa responsabilité — sans clé personnelle, on ne pourrait prouver que "quelqu'un dans l'organisation" a signé, jamais qui précisément.</div>
       </div>
       <div class="feature">
@@ -570,7 +570,7 @@
     <section id="projets">
       <h2><span class="section-num">16</span>Projets</h2>
       <div class="feature">
-        <h3>Regroupement de documents par affaire <span class="roles">EDITOR (écriture)</span></h3>
+        <h3>Regroupement de documents par affaire <span class="roles">ARCHIVISTE (écriture)</span></h3>
         <p>Un projet définit les types de documents attendus et peut être privé (visible à ses seuls membres, sans exception même pour un admin). Entièrement piloté par son créateur.</p>
         <div class="callout why"><span class="lbl">Pourquoi</span> Un dossier papier réel (une affaire, un marché) regroupe plusieurs types de documents liés — le classement par type seul ne suffit pas à représenter cette relation.</div>
       </div>
@@ -589,7 +589,7 @@
       <h2><span class="section-num">18</span>Groupes d'accès privés</h2>
       <div class="feature">
         <h3>Liste nominative pour un document ou projet privé</h3>
-        <p>Un document ou projet marqué privé n'est visible qu'à une liste explicite de membres, gérée par un éditeur y ayant lui-même accès — jamais par un rôle seul.</p>
+        <p>Un document ou projet marqué privé n'est visible qu'à une liste explicite de membres, gérée par un archiviste y ayant lui-même accès — jamais par un rôle seul.</p>
       </div>
     </section>
 
@@ -785,7 +785,7 @@
       <div class="feature">
         <h3>Plusieurs instances de l'API (app)</h3>
         <p>Ce qui fonctionne déjà sans rien changer : toutes les données partagées (PostgreSQL, MinIO, Meilisearch, Redis, et même le volume HSM nommé) sont déjà centralisées — une deuxième instance d'"app" y accède exactement comme la première, aucune donnée n'est dupliquée ni désynchronisée. Le cache d'authentification étant déjà dans Redis (pas en mémoire locale), un utilisateur peut être servi par une instance différente à chaque requête sans se reconnecter.</p>
-        <div class="callout limit"><span class="lbl">Ce qui casse</span> <code>OcrSessionCache</code> (sessions d'archivage Phase 1 → Phase 2) vit dans une simple <code>ConcurrentHashMap</code>, en mémoire du process Java — propre à CHAQUE instance. Une session créée sur l'instance A à la Phase 1 n'existe pas sur l'instance B : si un load balancer envoie la Phase 2 (la finalisation, parfois plusieurs minutes plus tard, le temps pour l'éditeur de relire les métadonnées) vers B, l'archivage échoue avec "session introuvable" — même si tout s'est bien passé. Pas hypothétique : c'est le premier verrou à lever, en migrant ce cache vers Redis (déjà dans la stack) avec la même expiration de 30 minutes.</div>
+        <div class="callout limit"><span class="lbl">Ce qui casse</span> <code>OcrSessionCache</code> (sessions d'archivage Phase 1 → Phase 2) vit dans une simple <code>ConcurrentHashMap</code>, en mémoire du process Java — propre à CHAQUE instance. Une session créée sur l'instance A à la Phase 1 n'existe pas sur l'instance B : si un load balancer envoie la Phase 2 (la finalisation, parfois plusieurs minutes plus tard, le temps pour l'archiviste de relire les métadonnées) vers B, l'archivage échoue avec "session introuvable" — même si tout s'est bien passé. Pas hypothétique : c'est le premier verrou à lever, en migrant ce cache vers Redis (déjà dans la stack) avec la même expiration de 30 minutes.</div>
         <div class="callout why"><span class="lbl">Côté déploiement</span> Le service "app" a un <code>container_name</code> fixe dans <code>docker-compose.yml</code> — Docker Compose refuse de scinder un service en plusieurs conteneurs tant qu'un nom fixe lui est assigné ; il faut d'abord le retirer. Ensuite, Traefik doit connaître les réplicas : soit lister plusieurs adresses dans <code>dynamic.yml.template</code> (<code>services.app.loadBalancer.servers</code>, aujourd'hui une seule entrée), soit repasser Traefik sur son fournisseur Docker natif — déjà essayé une fois et abandonné pour une incompatibilité avec Docker Desktop en développement (jamais retestée sur un vrai hôte Linux de production, où le problème ne se reproduit pas forcément).</div>
       </div>
 

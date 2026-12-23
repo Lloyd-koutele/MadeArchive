@@ -36,20 +36,20 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import made.archive.entite.Document;
-import made.archive.entite.DocumentStatus;
-import made.archive.entite.Retention;
-import made.archive.entite.Role;
-import made.archive.entite.Role_Name;
-import made.archive.entite.SortFinal;
-import made.archive.entite.TypeDocument;
-import made.archive.entite.UniteOrganisationnelle;
-import made.archive.entite.User;
-import made.archive.repository.DocumentRepository;
-import made.archive.repository.RoleRepository;
-import made.archive.repository.TypeDocumentRepository;
-import made.archive.repository.UniteOrganisationnelleRepository;
-import made.archive.repository.UserRepository;
+import made.archive.document.entite.Document;
+import made.archive.document.entite.DocumentStatus;
+import made.archive.document.entite.Retention;
+import made.archive.utilisateur.entite.Role;
+import made.archive.utilisateur.entite.Role_Name;
+import made.archive.document.entite.SortFinal;
+import made.archive.document.entite.TypeDocument;
+import made.archive.organisation.entite.UniteOrganisationnelle;
+import made.archive.utilisateur.entite.User;
+import made.archive.document.repository.DocumentRepository;
+import made.archive.utilisateur.repository.RoleRepository;
+import made.archive.document.repository.TypeDocumentRepository;
+import made.archive.organisation.repository.UniteOrganisationnelleRepository;
+import made.archive.utilisateur.repository.UserRepository;
 
 /**
  * Tenue en charge de la couche de données : les requêtes de l'API qui parcourent la table des documents
@@ -80,8 +80,8 @@ class DocumentVolumePerformanceTest
         DataRedisAutoConfiguration.class,
         DataRedisReactiveAutoConfiguration.class
     })
-    @EntityScan(basePackages = "made.archive.entite")
-    @EnableJpaRepositories(basePackages = "made.archive.repository")
+    @EntityScan(basePackages = "made.archive")
+    @EnableJpaRepositories(basePackages = "made.archive")
     static class Config {}
 
     @Container
@@ -122,7 +122,7 @@ class DocumentVolumePerformanceTest
         UniteOrganisationnelle uo = new UniteOrganisationnelle();
         uo.setNom("UO-Charge");
         uo = uoRepository.save(uo);
-        Role role = roleRepository.save(new Role(null, Role_Name.EDITOR));
+        Role role = roleRepository.save(new Role(null, Role_Name.ARCHIVISTE));
         User u = new User();
         u.setNom("Nom"); u.setPrenom("Prenom"); u.setEmail("charge@test.local"); u.setPassword("x"); u.setActif(true);
         u.setTelephone("+221700000000");

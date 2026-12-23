@@ -36,7 +36,7 @@ function FilterUsers({ filters, onChange, excludeRoles = [] }: FilterUsersProps)
     const labelMap: Record<string, string> = {
         ADMIN: 'Administrateur',
         ADMIN_UO: "Administrateur d'unité",
-        EDITOR: 'Éditeur',
+        ARCHIVISTE: 'Archiviste',
         USER: 'Utilisateur'
     };
 
@@ -86,7 +86,7 @@ function FilterUsers({ filters, onChange, excludeRoles = [] }: FilterUsersProps)
                     onChange={handleRoleSelect}
                 >
                     <option value="">Tous les rôles</option>
-                    {['ADMIN', 'ADMIN_UO', 'EDITOR', 'USER']
+                    {['ADMIN', 'ADMIN_UO', 'ARCHIVISTE', 'USER']
                         .filter((role) => !excludeRoles.includes(role))
                         .map((role) => (
                             <option key={role} value={role}>{labelMap[role]}</option>

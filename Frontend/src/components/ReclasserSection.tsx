@@ -4,7 +4,7 @@ import DeplacerDossierModal from './DeplacerDossierModal';
 import PdfViewer from './PdfViewer';
 import { getDocumentDetail, reclasserDocument, streamPdfAAsBlob } from '../services/document/DocumentService';
 import type { DocumentDetailDto, DocumentListItemDto, ReclassementRequest } from '../services/document/DocumentService';
-import { getTypeDocumentsByUOEditor } from '../services/document/TypedocumentService';
+import { getTypeDocumentsByUOArchiviste } from '../services/document/TypedocumentService';
 import type { TypeDocumentDto } from '../services/document/TypedocumentService';
 import { getPlanClassement, aplatirPlanClassement } from '../services/organisation/PlanClassementService';
 import type { PlanClassementOption } from '../services/organisation/PlanClassementService';
@@ -30,7 +30,7 @@ interface Props {
 /**
  * Reclasser un document archivé par erreur : quatre actions indépendantes — changer le type de document (avec ses
  * métadonnées), l'activité, le dossier, l'emplacement physique — chacune dans SON modal. Le fichier, la signature et
- * l'horodatage ne changent pas ; tout est tracé dans le journal du document. Réservé à l'éditeur ayant accès au
+ * l'horodatage ne changent pas ; tout est tracé dans le journal du document. Réservé à l'archiviste ayant accès au
  * document (voir DocumentService.reclasser côté serveur).
  */
 function ReclasserSection({ detail, onUpdated }: Props) {
@@ -159,7 +159,7 @@ function ChangerTypeModal({ detail, uoId, saving, onClose, onSubmit }: ModalProp
     }, [detail.metaData]);
 
     useEffect(() => {
-        getTypeDocumentsByUOEditor(uoId).then(setTypes)
+        getTypeDocumentsByUOArchiviste(uoId).then(setTypes)
             .catch(() => notify.error('Impossible de charger les types de documents'));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);

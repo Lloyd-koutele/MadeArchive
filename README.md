@@ -27,7 +27,7 @@ pièces d'identité, contrats...) avec les garanties attendues d'un système
 d'archivage électronique probant :
 
 - **Intégrité prouvable** : chaque document est converti en PDF/A, empreinte
-  SHA-256, signé (PKI, clé propre à l'éditeur, générée et conservée dans un
+  SHA-256, signé (PKI, clé propre à l'archiviste, générée et conservée dans un
   SoftHSM, HSM logiciel PKCS#11, jamais exportable) et horodaté (RFC 3161). Son arrivée dans MinIO est vérifiée avant
   toute écriture en base. Il est ensuite contrôlé chaque nuit (contrôle de
   fixité automatisé).
@@ -41,7 +41,7 @@ d'archivage électronique probant :
   horodaté ; toute modification ou suppression d'une entrée est détectée.
 - **Trois modes de versement** : dépôt unitaire, dépôt en masse, import par
   lien web (durci : contrôle du type réel du fichier, protection SSRF) ou par
-  dossier Google Drive partagé (optionnel). L'aperçu n'écrit rien ; l'éditeur
+  dossier Google Drive partagé (optionnel). L'aperçu n'écrit rien ; l'archiviste
   valide avant l'archivage.
 - **Extraction automatique de métadonnées** : OCR (Tesseract) sur chaque
   document, puis génération de règles d'extraction par IA locale (Ollama)
@@ -174,7 +174,7 @@ MadeArchive/
 │
 ├── Frontend/                           # Interface React
 │   ├── src/
-│   │   ├── Admin/ · User/ · Editor/    # Écrans par rôle
+│   │   ├── Admin/ · User/ · Archiviste/    # Écrans par rôle
 │   │   ├── document/                   # Upload, consultation, recherche
 │   │   ├── organisation/               # Unités organisationnelles, groupes d'accès
 │   │   ├── auth/ · services/ · hooks/  # Authentification, appels API, hooks partagés

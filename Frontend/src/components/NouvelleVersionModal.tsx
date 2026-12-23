@@ -11,7 +11,7 @@ export interface SourceNouvelleVersion {
 
 /**
  * Une nouvelle version se dépose sur la DERNIÈRE version d'un document (jamais versionné, ou « Final »), par un
- * éditeur qui y a accès (même prédicat serveur que la corbeille : peutGererCorbeille), tant qu'il n'est pas en corbeille.
+ * archiviste qui y a accès (même prédicat serveur que la corbeille : peutGererCorbeille), tant qu'il n'est pas en corbeille.
  */
 export const peutDeposerVersion = (doc: DocumentListItemDto): boolean =>
     doc.peutGererCorbeille === true

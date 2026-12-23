@@ -193,7 +193,7 @@
     vertical-align: middle;
 }
 
-/* Repris ici en autonome (ne dépend pas de User.css/Editor.css) pour que le
+/* Repris ici en autonome (ne dépend pas de User.css/Archiviste.css) pour que le
    badge s'affiche correctement quel que soit le contexte où DossiersPanel est
    monté. */
 .doc-access-tag {

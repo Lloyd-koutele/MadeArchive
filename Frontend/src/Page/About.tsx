@@ -26,7 +26,7 @@ function About() {
             <h3 className="sous-titre">Notre approche</h3>
             <p className="intro">
                 La solution est libre, accessible et souveraine : aucune licence commerciale n'est nécessaire,
-                et chaque institution héberge sa propre instance. Chaque document est signé par son éditeur,
+                et chaque institution héberge sa propre instance. Chaque document est signé par son archiviste,
                 horodaté par une autorité tierce et protégé par une empreinte numérique, ce qui permet de le
                 vérifier publiquement sans compte.
             </p>

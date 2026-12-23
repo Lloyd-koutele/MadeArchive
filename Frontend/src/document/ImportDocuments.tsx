@@ -43,7 +43,7 @@ import PdfViewer from '../components/PdfViewer';
 import Modal from '../Page/Modal';
 import { useNotify } from '../notifications/NotificationProvider';
 import { useConfirm } from '../notifications/ConfirmProvider';
-import '../Style/Editor/Editor.css';
+import '../Style/Archiviste/Archiviste.css';
 
 /** En dessous de ce seuil (points), le texte d'un tableau mis à l'échelle sur
  *  une page (voir singlePageSheets côté serveur) est jugé trop petit pour
@@ -69,7 +69,7 @@ interface ImportDocumentsProps {
     /**
      * Si fourni, cet import devient le dépôt d'une NOUVELLE VERSION de ce
      * document précis — même composant que pour un import normal (voir
-     * MesDocumentsEditor.tsx), mais adapté : type verrouillé sur celui du
+     * MesDocumentsArchiviste.tsx), mais adapté : type verrouillé sur celui du
      * document précédent, un seul fichier à la fois (une version en
      * remplace une seule autre, jamais un lot), pas de "Lien" ni de dossier
      * entier — et documentPrecedentId est joint à la finalisation.
@@ -106,7 +106,7 @@ interface FileValidationState {
     /** Fichier en erreur parce qu'il est DÉJÀ archivé : le document existant, affiché sous le message. */
     documentExistant?: DocumentSimilaireDto;
     /** Absent si non pertinent. Sinon, plus petite taille de police (pt)
-     *  mesurée dans le PDF converti — en dessous de 8pt, l'éditeur doit
+     *  mesurée dans le PDF converti — en dessous de 8pt, l'archiviste doit
      *  confirmer explicitement avant l'archivage (voir handleFinalize). */
     policeMinPt?: number;
     /** Avertissements du contrôle du type réel du fichier (ex. .doc au lieu de .docx, sans extension). */
@@ -642,7 +642,7 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
 
         // Police réduite (voir POLICE_MIN_SEUIL_PT) sur au moins un fichier du
         // lot à archiver : demande une confirmation EXPLICITE ici plutôt qu'un
-        // simple bandeau ignorable — l'éditeur doit assumer consciemment le
+        // simple bandeau ignorable — l'archiviste doit assumer consciemment le
         // choix d'archiver un texte difficilement lisible, jamais un blocage.
         const fichiersPoliceReduite = fileStates
             .filter(fs => !fs.hasError && fs.policeMinPt != null && fs.policeMinPt < POLICE_MIN_SEUIL_PT);
@@ -878,7 +878,7 @@ function ImportDocuments({ onsuccess, preselectedTypeId, preselectedDossierId, p
     );
 
     // À l'étape de validation, la fenêtre prend la hauteur de l'écran : la visionneuse et les boutons restent fixes,
-    // seul le panneau de droite (métadonnées puis accès/dossier/emplacement) défile (voir Editor.css, .upload-wrapper--valider).
+    // seul le panneau de droite (métadonnées puis accès/dossier/emplacement) défile (voir Archiviste.css, .upload-wrapper--valider).
     const enValidation = step === 'source' || (step === 'validate' && fileStates.length > 0 && !!selectedType);
 
     return (

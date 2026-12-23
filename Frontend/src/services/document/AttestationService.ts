@@ -8,7 +8,7 @@ export interface AttestationDto {
     token: string;
     /**
      * Lien public complet vers CETTE attestation (frontend, /attestation/:token)
-     * — utilisé par le bouton "Ouvrir" juste après génération côté éditeur.
+     * — utilisé par le bouton "Ouvrir" juste après génération côté archiviste.
      * PAS le lien encodé dans le QR du PDF : celui-ci mène au document
      * original (/attestation/:token/document, voir getAttestationDocumentViewUrl
      * ci-dessous et AttestationService.genererPdfPourToken côté serveur).

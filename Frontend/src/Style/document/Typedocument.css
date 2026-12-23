@@ -407,7 +407,7 @@
 }
 
 /* .td-actions est repris tel quel par d'autres tableaux (DocumentsAccessible,
-   Corbeille, DossiersPanel, MesDocumentsEditor) — centré scopé à .td-col-actions
+   Corbeille, DossiersPanel, MesDocumentsArchiviste) — centré scopé à .td-col-actions
    (propre à ce tableau-ci) pour ne pas déplacer leurs boutons sans qu'on l'ait
    demandé. Centré plutôt que flex-end : aligné sous l'en-tête "ACTIONS",
    lui-même centré (voir .td-types-table.td-table thead th ci-dessus). */
@@ -605,10 +605,10 @@
 }
 
 /* ─── Bascule vue liste / vue grille ───
-   Même idée que côté éditeur pour les documents (docs-view-toggle,
-   Style/Editor/Editor.css) — classes distinctes (préfixe td-) et redéfinies
+   Même idée que côté archiviste pour les documents (docs-view-toggle,
+   Style/Archiviste/Archiviste.css) — classes distinctes (préfixe td-) et redéfinies
    ici plutôt que réutilisées telles quelles : ce composant est monté côté
-   Admin/Admin UO (AdminDashboard.css), qui n'importe pas Editor.css. */
+   Admin/Admin UO (AdminDashboard.css), qui n'importe pas Archiviste.css. */
 .td-list-header {
     display: flex;
     align-items: center;
@@ -696,13 +696,13 @@
     color: var(--white-choc);
 }
 
-/* ─── Vue grille — carte "dossier", même habillage visuel que côté éditeur
-   (Mes documents, MesDocumentsEditor.tsx/Editor.css : .folder-card et
+/* ─── Vue grille — carte "dossier", même habillage visuel que côté archiviste
+   (Mes documents, MesDocumentsArchiviste.tsx/Archiviste.css : .folder-card et
    consorts) — classes préfixées td- redéfinies ici plutôt que réutilisées
    telles quelles : ce composant est monté côté Admin/Admin UO, qui n'importe
-   pas Editor.css. Toutes les couleurs viennent des mêmes variables globales
+   pas Archiviste.css. Toutes les couleurs viennent des mêmes variables globales
    (--accent, --white-choc, --dark-choc...), donc le rendu est identique au
-   pixel près. Différence volontaire avec le modèle éditeur : pas de dossier
+   pixel près. Différence volontaire avec le modèle archiviste : pas de dossier
    cliquable (un TYPE de document n'a rien "à l'intérieur" à ouvrir) ni de
    bouton "+" au survol — une case à cocher (sélection groupée, coin
    haut-gauche) et un seul bouton "..." (coin haut-droit, TOUJOURS visible,
@@ -801,7 +801,7 @@
 }
 
 /* Bouton "..." de la carte — coin haut-droit, toujours visible (pas
-   d'apparition au survol, contrairement au "+" du modèle éditeur : c'est
+   d'apparition au survol, contrairement au "+" du modèle archiviste : c'est
    ici le seul point d'action de la carte). Repositionne .action-menu-wrapper
    (partagé avec la vue liste) qui, par défaut, suit juste le flux normal. */
 .td-folder-card .action-menu-wrapper {

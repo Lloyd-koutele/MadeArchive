@@ -290,7 +290,7 @@
     justify-content: flex-end;
 }
 
-/* ── Éditeur d'arborescence en organigramme (EmplacementTreeModal) ───────────
+/* ── Archiviste d'arborescence en organigramme (EmplacementTreeModal) ───────────
    Nœud parent en haut, enfants reliés par des traits en dessous, TOUS les
    niveaux toujours visibles (rien ne se replie) — voir recap. Le trait
    horizontal partagé entre frères/sœurs (.tbo-branch::after, tronqué sur le

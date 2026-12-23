@@ -15,8 +15,8 @@ export const getAllUOs = async () => {
 
 export const getMyUO = async () => {
     try {
-        // /user/uo/me (ROLE_USER, hérité par EDITOR/ADMIN_UO/ADMIN) — pas /admin_uo/uo/me :
-        // ce dernier est inatteignable pour EDITOR/USER, la règle d'URL exigeant ROLE_ADMIN_UO.
+        // /user/uo/me (ROLE_USER, hérité par ARCHIVISTE/ADMIN_UO/ADMIN) — pas /admin_uo/uo/me :
+        // ce dernier est inatteignable pour ARCHIVISTE/USER, la règle d'URL exigeant ROLE_ADMIN_UO.
         const response = await api.get('/user/uo/me');
         return response.data;
     } catch (error) {

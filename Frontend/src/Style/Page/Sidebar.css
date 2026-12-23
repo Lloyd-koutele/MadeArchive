@@ -62,7 +62,7 @@
     background: rgba(var(--white-choc-rgb), 0.06);
 }
 
-/* Monogramme du rôle : A (admin & admin d'unité), E (éditeur), U (utilisateur) */
+/* Monogramme du rôle : A (admin & admin d'unité), E (archiviste), U (utilisateur) */
 .sidebar-logo-mark {
     width: 46px;
     height: 46px;

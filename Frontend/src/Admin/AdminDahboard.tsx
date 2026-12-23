@@ -36,7 +36,7 @@ import { useNotify } from "../notifications/NotificationProvider";
 import { useConfirm } from "../notifications/ConfirmProvider";
 
 interface RoleField {
-    name: "ADMIN" | "ADMIN_UO" | "EDITOR" | "USER";
+    name: "ADMIN" | "ADMIN_UO" | "ARCHIVISTE" | "USER";
 }
 
 interface User {
@@ -557,7 +557,7 @@ function AdminDashboard() {
                             )}
 
                             {/* Lecture seule : l'administrateur général consulte les dossiers d'une UO (la création reste
-                                réservée à l'éditeur). Vue globale = aucune UO choisie : le panneau invite à en sélectionner une. */}
+                                réservée à l'archiviste). Vue globale = aucune UO choisie : le panneau invite à en sélectionner une. */}
                             {tab === 'dossiers' && (
                                 <DossiersPanel uoId={currentUO.id === GLOBAL_VIEW_ID ? null : currentUO.id} canCreate={false} />
                             )}
@@ -572,7 +572,7 @@ function AdminDashboard() {
 
                     {/* DANS .main-content, pas à côté : même piège de centrage que
                         documenté pour le modal d'import de documents
-                        (EditorDasboard.tsx) — un modal frère de .main-content se
+                        (ArchivisteDasboard.tsx) — un modal frère de .main-content se
                         centre sur toute la fenêtre (sidebar comprise) au lieu de
                         se centrer sur la seule zone de contenu. */}
                     <Modal

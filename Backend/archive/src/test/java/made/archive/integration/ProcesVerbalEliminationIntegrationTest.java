@@ -40,35 +40,35 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import made.archive.entite.Document;
-import made.archive.entite.DocumentStatus;
-import made.archive.entite.IntegrityLevel;
-import made.archive.entite.MotifSuppression;
-import made.archive.entite.Retention;
-import made.archive.entite.Role;
-import made.archive.entite.Role_Name;
-import made.archive.entite.SortFinal;
-import made.archive.entite.TypeAccess;
-import made.archive.entite.TypeDocument;
-import made.archive.entite.UniteOrganisationnelle;
-import made.archive.entite.User;
-import made.archive.exception.PdfAConversionException;
-import made.archive.repository.DataTypeRepository;
-import made.archive.repository.DocumentRepository;
-import made.archive.repository.RoleRepository;
-import made.archive.repository.TypeDocumentRepository;
-import made.archive.repository.UniteOrganisationnelleRepository;
-import made.archive.repository.UserRepository;
-import made.archive.security.DocumentEncryptionService;
-import made.archive.service.audit.AuditLogService;
-import made.archive.service.document.HashService;
-import made.archive.service.document.HorodatageService;
-import made.archive.service.document.MeilisearchService;
-import made.archive.service.document.PdfAConversionService;
-import made.archive.service.document.ProcesVerbalEliminationService;
-import made.archive.service.document.ProcesVerbalPdfService;
-import made.archive.service.storage.StorageService;
-import made.archive.service.user.UtilisateurSystemeService;
+import made.archive.document.entite.Document;
+import made.archive.document.entite.DocumentStatus;
+import made.archive.integrite.entite.IntegrityLevel;
+import made.archive.document.entite.MotifSuppression;
+import made.archive.document.entite.Retention;
+import made.archive.utilisateur.entite.Role;
+import made.archive.utilisateur.entite.Role_Name;
+import made.archive.document.entite.SortFinal;
+import made.archive.document.entite.TypeAccess;
+import made.archive.document.entite.TypeDocument;
+import made.archive.organisation.entite.UniteOrganisationnelle;
+import made.archive.utilisateur.entite.User;
+import made.archive.conversion.exception.PdfAConversionException;
+import made.archive.document.repository.DataTypeRepository;
+import made.archive.document.repository.DocumentRepository;
+import made.archive.utilisateur.repository.RoleRepository;
+import made.archive.document.repository.TypeDocumentRepository;
+import made.archive.organisation.repository.UniteOrganisationnelleRepository;
+import made.archive.utilisateur.repository.UserRepository;
+import made.archive.cryptographie.service.DocumentEncryptionService;
+import made.archive.audit.service.AuditLogService;
+import made.archive.integrite.service.HashService;
+import made.archive.integrite.service.HorodatageService;
+import made.archive.recherche.service.MeilisearchService;
+import made.archive.conversion.service.PdfAConversionService;
+import made.archive.document.service.ProcesVerbalEliminationService;
+import made.archive.document.service.ProcesVerbalPdfService;
+import made.archive.stockage.service.StorageService;
+import made.archive.utilisateur.service.UtilisateurSystemeService;
 
 /**
  * Procès-verbal d'élimination sur une vraie base : un PV par UO et par jour, rattaché aux pierres tombales,
@@ -93,20 +93,20 @@ class ProcesVerbalEliminationIntegrationTest
         DataRedisAutoConfiguration.class,
         DataRedisReactiveAutoConfiguration.class
     })
-    @EntityScan(basePackages = "made.archive.entite")
-    @EnableJpaRepositories(basePackages = "made.archive.repository")
+    @EntityScan(basePackages = "made.archive")
+    @EnableJpaRepositories(basePackages = "made.archive")
     static class Config
     {
         @Bean PdfAConversionService pdfAConversionService() { return mock(PdfAConversionService.class); }
         @Bean StorageService storageService() { return mock(StorageService.class); }
         @Bean MeilisearchService meilisearchService() { return mock(MeilisearchService.class); }
-        @Bean made.archive.service.organisation.UniteOrganisationnelleService uniteOrganisationnelleService()
+        @Bean made.archive.organisation.service.UniteOrganisationnelleService uniteOrganisationnelleService()
         {
-            return mock(made.archive.service.organisation.UniteOrganisationnelleService.class);
+            return mock(made.archive.organisation.service.UniteOrganisationnelleService.class);
         }
         @Bean HorodatageService horodatageService() { return mock(HorodatageService.class); }
-        @Bean made.archive.service.integrite.PreuveIntegriteService preuveIntegriteService() { return mock(made.archive.service.integrite.PreuveIntegriteService.class); }
-        @Bean made.archive.service.integrite.ManifestePreuveService manifestePreuveService() { return mock(made.archive.service.integrite.ManifestePreuveService.class); }
+        @Bean made.archive.integrite.service.PreuveIntegriteService preuveIntegriteService() { return mock(made.archive.integrite.service.PreuveIntegriteService.class); }
+        @Bean made.archive.integrite.service.ManifestePreuveService manifestePreuveService() { return mock(made.archive.integrite.service.ManifestePreuveService.class); }
         @Bean AuditLogService auditLogService() { return mock(AuditLogService.class); }
         @Bean DocumentEncryptionService documentEncryptionService()
         {
@@ -122,14 +122,14 @@ class ProcesVerbalEliminationIntegrationTest
         ProcesVerbalEliminationService procesVerbalEliminationService(
             DocumentRepository documentRepository, TypeDocumentRepository typeDocumentRepository,
             DataTypeRepository dataTypeRepository, UniteOrganisationnelleRepository uoRepository,
-            UserRepository userRepository, made.archive.repository.GroupeAccessRepository groupeAccessRepository,
-            made.archive.service.organisation.UniteOrganisationnelleService uoService,
+            UserRepository userRepository, made.archive.document.repository.GroupeAccessRepository groupeAccessRepository,
+            made.archive.organisation.service.UniteOrganisationnelleService uoService,
             UtilisateurSystemeService systeme, ProcesVerbalPdfService pdf,
             PdfAConversionService pdfA, HashService hash, DocumentEncryptionService chiffrement,
             StorageService storage, MeilisearchService meili, HorodatageService horodatage,
             AuditLogService audit, PlatformTransactionManager tm,
-            made.archive.service.integrite.PreuveIntegriteService preuves,
-            made.archive.service.integrite.ManifestePreuveService manifestes)
+            made.archive.integrite.service.PreuveIntegriteService preuves,
+            made.archive.integrite.service.ManifestePreuveService manifestes)
         {
             return new ProcesVerbalEliminationService(documentRepository, typeDocumentRepository, dataTypeRepository,
                 uoRepository, userRepository, groupeAccessRepository, uoService, systeme, pdf, pdfA, hash, chiffrement,
@@ -151,12 +151,12 @@ class ProcesVerbalEliminationIntegrationTest
     @Autowired private StorageService storageService;
     @Autowired private AuditLogService auditLogService;
     @Autowired private HorodatageService horodatageService;
-    @Autowired private made.archive.service.integrite.PreuveIntegriteService preuveIntegriteService;
-    @Autowired private made.archive.service.integrite.ManifestePreuveService manifestePreuveService;
+    @Autowired private made.archive.integrite.service.PreuveIntegriteService preuveIntegriteService;
+    @Autowired private made.archive.integrite.service.ManifestePreuveService manifestePreuveService;
     @Autowired private MeilisearchService meilisearchService;
-    @Autowired private made.archive.repository.GroupeAccessRepository groupeAccessRepository;
+    @Autowired private made.archive.document.repository.GroupeAccessRepository groupeAccessRepository;
     @Autowired private org.springframework.transaction.PlatformTransactionManager transactionManager;
-    @Autowired private made.archive.service.organisation.UniteOrganisationnelleService uniteOrganisationnelleService;
+    @Autowired private made.archive.organisation.service.UniteOrganisationnelleService uniteOrganisationnelleService;
 
     @BeforeEach
     void init() throws Exception
@@ -177,7 +177,7 @@ class ProcesVerbalEliminationIntegrationTest
 
     private User utilisateur(String email)
     {
-        Role role = roleRepository.save(new Role(null, Role_Name.EDITOR));
+        Role role = roleRepository.save(new Role(null, Role_Name.ARCHIVISTE));
         User u = new User();
         u.setNom("Nom"); u.setPrenom("Prenom"); u.setEmail(email); u.setPassword("x"); u.setActif(true);
         u.setTelephone("+221" + Math.abs(email.hashCode() % 100000000));
@@ -300,12 +300,12 @@ class ProcesVerbalEliminationIntegrationTest
         assertThat(texteIndexe.getAllValues()).anyMatch(t -> t.contains("CV de Mamadou Diop.pdf") && !t.contains("Relevé secret.pdf"));
 
         verify(horodatageService, times(3)).horodaterApresUpload(any());
-        // Chaque PV est scellé par la clé du système (pas d'éditeur) et copié dans le bucket de preuves
+        // Chaque PV est scellé par la clé du système (pas d'archiviste) et copié dans le bucket de preuves
         verify(preuveIntegriteService, times(3)).scellerParLeSysteme(any());
         verify(manifestePreuveService, times(3)).ecrire(any());
-        verify(auditLogService, times(3)).log(any(), eq(made.archive.entite.AuditAction.PV_ELIMINATION_GENERE),
+        verify(auditLogService, times(3)).log(any(), eq(made.archive.audit.entite.AuditAction.PV_ELIMINATION_GENERE),
             any(), anyString(), any(), anyString(), eq(true), any());
-        verify(auditLogService, times(3)).log(any(), eq(made.archive.entite.AuditAction.DOCUMENT_INCLUS_PV_ELIMINATION),
+        verify(auditLogService, times(3)).log(any(), eq(made.archive.audit.entite.AuditAction.DOCUMENT_INCLUS_PV_ELIMINATION),
             any(), anyString(), any(), anyString(), eq(true), any());
 
         // Deuxième passage : rien de nouveau, aucun PV regénéré
@@ -376,7 +376,7 @@ class ProcesVerbalEliminationIntegrationTest
         Document d = pierreTombale(uo, type(uo, ed, "Type V"), ed, "titre", MotifSuppression.FIN_DE_VIE, null);
 
         // Le fichier déposé n'est pas arrivé intact : AUCUNE ligne de procès-verbal ne doit être écrite.
-        org.mockito.Mockito.doThrow(new made.archive.service.storage.DepotStockageException("contenu différent"))
+        org.mockito.Mockito.doThrow(new made.archive.stockage.service.DepotStockageException("contenu différent"))
             .when(storageService).verifierDepot(anyString(), any());
 
         service.genererProcesVerbauxEnAttente();

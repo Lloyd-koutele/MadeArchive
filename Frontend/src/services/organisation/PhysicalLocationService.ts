@@ -110,17 +110,17 @@ const extractMessage = (error: any): Error => {
     return msg ? new Error(msg) : error;
 };
 
-// ── Gestion COMPLÈTE (EDITOR, dans sa propre UO uniquement) — /api/editor/physical-locations ──
+// ── Gestion COMPLÈTE (ARCHIVISTE, dans sa propre UO uniquement) — /api/archiviste/physical-locations ──
 // Revu le 09/2026 : ADMIN/ADMIN_UO n'ont plus AUCUN droit d'écriture (retiré
 // en deux temps — d'abord la création, puis tout le reste), uniquement un
 // droit de LECTURE (voir plus bas). Contrôleur backend SÉPARÉ (voir
-// PhysicalLocationEditorController) : la règle d'autorisation d'URL de
-// SecurityConfig bloque tout ROLE_EDITOR sur /api/admin_uo/**, même avec le
+// PhysicalLocationArchivisteController) : la règle d'autorisation d'URL de
+// SecurityConfig bloque tout ROLE_ARCHIVISTE sur /api/admin_uo/**, même avec le
 // bon rôle sur la méthode elle-même — un /admin_uo/physical-locations/...
-// pour l'éditeur resterait donc inatteignable.
-export const creerEmplacementEditeur = async (dto: PhysicalLocationCreateDto): Promise<PhysicalLocationDto> => {
+// pour l'archiviste resterait donc inatteignable.
+export const creerEmplacementArchiviste = async (dto: PhysicalLocationCreateDto): Promise<PhysicalLocationDto> => {
     try {
-        const response = await api.post('/editor/physical-locations', dto);
+        const response = await api.post('/archiviste/physical-locations', dto);
         return response.data;
     } catch (error: any) {
         throw extractMessage(error);
@@ -136,7 +136,7 @@ export const creerEmplacementEditeur = async (dto: PhysicalLocationCreateDto): P
  */
 export const creerArborescence = async (dto: PhysicalLocationArborescenceRequestDto): Promise<PhysicalLocationNodeDto> => {
     try {
-        const response = await api.post('/editor/physical-locations/arborescence', dto);
+        const response = await api.post('/archiviste/physical-locations/arborescence', dto);
         return response.data;
     } catch (error: any) {
         throw extractMessage(error);
@@ -153,7 +153,7 @@ export const creerArborescence = async (dto: PhysicalLocationArborescenceRequest
  */
 export const mettreAJourArborescence = async (rootId: string, node: PhysicalLocationTreeNodeDto): Promise<PhysicalLocationNodeDto> => {
     try {
-        const response = await api.put(`/editor/physical-locations/${rootId}/arborescence`, node);
+        const response = await api.put(`/archiviste/physical-locations/${rootId}/arborescence`, node);
         return response.data;
     } catch (error: any) {
         throw extractMessage(error);
@@ -162,7 +162,7 @@ export const mettreAJourArborescence = async (rootId: string, node: PhysicalLoca
 
 export const modifierEmplacement = async (id: string, dto: PhysicalLocationUpdateDto): Promise<PhysicalLocationDto> => {
     try {
-        const response = await api.put(`/editor/physical-locations/${id}`, dto);
+        const response = await api.put(`/archiviste/physical-locations/${id}`, dto);
         return response.data;
     } catch (error: any) {
         throw extractMessage(error);
@@ -172,7 +172,7 @@ export const modifierEmplacement = async (id: string, dto: PhysicalLocationUpdat
 /** capaciteMax est OBLIGATOIRE pour devenir point de stockage (storagePoint=true) : il n'y a pas d'emplacement illimité. */
 export const changerTypeStockage = async (id: string, storagePoint: boolean, capaciteMax?: number): Promise<PhysicalLocationDto> => {
     try {
-        const response = await api.put(`/editor/physical-locations/${id}/type-stockage`, null, {
+        const response = await api.put(`/archiviste/physical-locations/${id}/type-stockage`, null, {
             params: storagePoint && capaciteMax != null ? { storagePoint, capaciteMax } : { storagePoint },
         });
         return response.data;
@@ -184,7 +184,7 @@ export const changerTypeStockage = async (id: string, storagePoint: boolean, cap
 /** capaciteMax obligatoire (entier d'au moins 1) : un point de stockage n'est jamais illimité. Modifiable à tout moment. */
 export const definirCapaciteEmplacement = async (id: string, capaciteMax: number): Promise<PhysicalLocationDto> => {
     try {
-        const response = await api.put(`/editor/physical-locations/${id}/capacite`, null, {
+        const response = await api.put(`/archiviste/physical-locations/${id}/capacite`, null, {
             params: { capaciteMax },
         });
         return response.data;
@@ -198,7 +198,7 @@ export const definirContrainteEmplacement = async (
     id: string, modeContrainte: LocationModeContrainte, typeDocumentId?: number | null, dossierId?: number | null
 ): Promise<PhysicalLocationDto> => {
     try {
-        const response = await api.put(`/editor/physical-locations/${id}/contrainte`, null, {
+        const response = await api.put(`/archiviste/physical-locations/${id}/contrainte`, null, {
             params: {
                 modeContrainte,
                 ...(typeDocumentId != null ? { typeDocumentId } : {}),
@@ -214,7 +214,7 @@ export const definirContrainteEmplacement = async (
 /** nouveauParentId undefined/null = devient une nouvelle racine. */
 export const deplacerEmplacement = async (id: string, nouveauParentId: string | null): Promise<PhysicalLocationDto> => {
     try {
-        const response = await api.put(`/editor/physical-locations/${id}/deplacer`, null, {
+        const response = await api.put(`/archiviste/physical-locations/${id}/deplacer`, null, {
             params: nouveauParentId ? { nouveauParentId } : {},
         });
         return response.data;
@@ -225,7 +225,7 @@ export const deplacerEmplacement = async (id: string, nouveauParentId: string | 
 
 export const desactiverEmplacement = async (id: string): Promise<PhysicalLocationDto> => {
     try {
-        const response = await api.put(`/editor/physical-locations/${id}/desactiver`);
+        const response = await api.put(`/archiviste/physical-locations/${id}/desactiver`);
         return response.data;
     } catch (error: any) {
         throw extractMessage(error);
@@ -234,7 +234,7 @@ export const desactiverEmplacement = async (id: string): Promise<PhysicalLocatio
 
 export const reactiverEmplacement = async (id: string): Promise<PhysicalLocationDto> => {
     try {
-        const response = await api.put(`/editor/physical-locations/${id}/reactiver`);
+        const response = await api.put(`/archiviste/physical-locations/${id}/reactiver`);
         return response.data;
     } catch (error: any) {
         throw extractMessage(error);
@@ -243,7 +243,7 @@ export const reactiverEmplacement = async (id: string): Promise<PhysicalLocation
 
 export const supprimerEmplacement = async (id: string): Promise<void> => {
     try {
-        await api.delete(`/editor/physical-locations/${id}`);
+        await api.delete(`/archiviste/physical-locations/${id}`);
     } catch (error: any) {
         throw extractMessage(error);
     }

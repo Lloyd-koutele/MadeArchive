@@ -5,7 +5,7 @@ WORKDIR /app
 # Ghostscript : conversion en PDF/A des PDF importés tels quels (voir
 # PdfAConversionService) — les polices fonts-* ci-dessous lui servent aussi de
 # substituts pour les polices non intégrées dans le PDF d'origine.
-# SoftHSM : HSM logiciel libre (interface PKCS#11) qui garde les clés de signature des éditeurs, la clé système et la
+# SoftHSM : HSM logiciel libre (interface PKCS#11) qui garde les clés de signature des archivistes, la clé système et la
 # clé de chaînage du journal d'audit — voir HsmKeyStoreService et docker-entrypoint.sh (initialisation du jeton).
 # Tesseract + langues (LibreOffice n'est plus installé ici — la conversion
 # PDF passe désormais par le conteneur Gotenberg, voir docker-compose.yml)

@@ -5,7 +5,7 @@ import Login from './auth/Login.tsx';
 import SetupWizard from './auth/SetupWizard.tsx';
 import Home from './Page/Home.tsx';
 import AdminDashboard from './Admin/AdminDahboard.tsx';
-import EditorDashboard from './Editor/EditorDasboard.tsx';
+import ArchivisteDashboard from './Archiviste/ArchivisteDasboard.tsx';
 import UserDashboard from './User/UserDashboard.tsx';
 import './Style/global.css'
 
@@ -73,9 +73,9 @@ const router = createBrowserRouter([
   },
 
   {
-    path: '/editor', element:
-      <PrivateRoute requiredRole={["EDITOR"]}>
-        <EditorDashboard/>
+    path: '/archiviste', element:
+      <PrivateRoute requiredRole={["ARCHIVISTE"]}>
+        <ArchivisteDashboard/>
       </PrivateRoute>
   },
 

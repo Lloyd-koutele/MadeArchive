@@ -40,7 +40,7 @@ const compterDescendants = (n: PlanClassementNoeudDto): number =>
     n.children.reduce((total, c) => total + 1 + compterDescendants(c), 0);
 
 /**
- * Plan de classement de l'UO de l'éditeur — arborescence d'activités (code généré + libellé), indépendante de
+ * Plan de classement de l'UO de l'archiviste — arborescence d'activités (code généré + libellé), indépendante de
  * l'organigramme. Même ergonomie que les emplacements physiques : création/modification dans un organigramme,
  * déplacement par glisser-déposer, toutes les actions derrière un seul menu "...". Les TYPES de documents s'y
  * rattachent (depuis le formulaire du type) — un document hérite de l'activité de son type.

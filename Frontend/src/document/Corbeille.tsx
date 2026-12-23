@@ -23,7 +23,7 @@ import { useConfirm } from '../notifications/ConfirmProvider';
 import { useDemandeMotif, LIBELLES_MOTIF } from '../notifications/MotifSuppressionProvider';
 import { useRefetchOnFocus } from '../hooks/useRefetchOnFocus';
 import '../Style/document/Filtre.css';
-import '../Style/Editor/Editor.css';
+import '../Style/Archiviste/Archiviste.css';
 
 function formatDate(iso: string | null | undefined): string {
     if (!iso) return '—';
@@ -40,9 +40,9 @@ function formatDate(iso: string | null | undefined): string {
  *
  * Visibilité et droits déjà tranchés côté serveur (DocumentAccessService.
  * getDocumentsCorbeille) : ADMIN voit tout, ADMIN_UO voit son UO en lecture
- * seule, ÉDITEUR voit ce à quoi il a normalement accès et peut restaurer.
- * Le bouton "Restaurer" n'est affiché ici que pour un éditeur — un
- * admin/admin_uo sans le rôle éditeur se le verrait de toute façon refuser
+ * seule, ARCHIVISTE voit ce à quoi il a normalement accès et peut restaurer.
+ * Le bouton "Restaurer" n'est affiché ici que pour un archiviste — un
+ * admin/admin_uo sans le rôle archiviste se le verrait de toute façon refuser
  * par le serveur (403), mais autant ne pas l'afficher pour ce qu'il ne peut
  * pas faire.
  */
@@ -50,8 +50,8 @@ function Corbeille({ lectureSeule = false }: { lectureSeule?: boolean } = {}) {
     const notify = useNotify();
     const confirm = useConfirm();
     const demanderMotif = useDemandeMotif();
-    // Vue d'administration (lectureSeule) : aucun bouton de gestion, même pour un compte également ÉDITEUR.
-    const peutRestaurer = !lectureSeule && hasRole('EDITOR');
+    // Vue d'administration (lectureSeule) : aucun bouton de gestion, même pour un compte également ARCHIVISTE.
+    const peutRestaurer = !lectureSeule && hasRole('ARCHIVISTE');
 
     const [documents, setDocuments] = useState<DocumentListItemDto[]>([]);
     const [total, setTotal]         = useState(0);
@@ -64,7 +64,7 @@ function Corbeille({ lectureSeule = false }: { lectureSeule?: boolean } = {}) {
     const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
     // ── Menu "..." compact (vue liste, écran réduit uniquement — voir
-    // Editor.css) : regroupe Voir, Restaurer et Télécharger derrière un seul
+    // Archiviste.css) : regroupe Voir, Restaurer et Télécharger derrière un seul
     // point d'entrée quand les boutons autonomes disparaissent sous 1100px.
     const [openMenuDocId, setOpenMenuDocId] = useState<string | null>(null);
     const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
@@ -114,7 +114,7 @@ function Corbeille({ lectureSeule = false }: { lectureSeule?: boolean } = {}) {
     type ViewMode = 'list' | 'grid';
     const [viewMode, setViewMode] = useState<ViewMode>('list');
 
-    // Aperçus PDF pour la vue grille — même logique que MesDocumentsEditor :
+    // Aperçus PDF pour la vue grille — même logique que MesDocumentsArchiviste :
     // chargés à la demande, uniquement pour les documents de la page
     // courante et uniquement en vue grille.
     const [previews, setPreviews] = useState<Record<string, string>>({});
@@ -190,7 +190,7 @@ function Corbeille({ lectureSeule = false }: { lectureSeule?: boolean } = {}) {
      * aussitôt retomber le document en corbeille au prochain passage du job
      * (voir DocumentService.restaurerDepuisCorbeille côté serveur, qui
      * refuse justement ce cas sans confirmation) — on demande donc d'abord à
-     * l'éditeur s'il souhaite renouveler la rétention, avec la nouvelle
+     * l'archiviste s'il souhaite renouveler la rétention, avec la nouvelle
      * échéance calculée depuis la durée du TYPE de document.
      */
     const handleRestaurer = async (doc: DocumentListItemDto) => {
@@ -518,7 +518,7 @@ function Corbeille({ lectureSeule = false }: { lectureSeule?: boolean } = {}) {
                                 <tr>
                                     <th>Titre</th>
                                     <th>Type</th>
-                                    {/* Masquée sur écran réduit (voir Editor.css) — reste
+                                    {/* Masquée sur écran réduit (voir Archiviste.css) — reste
                                         consultable en ouvrant le document. */}
                                     <th className="corbeille-col-acces">Accès</th>
                                     <th>Suppression définitive</th>
@@ -544,7 +544,7 @@ function Corbeille({ lectureSeule = false }: { lectureSeule?: boolean } = {}) {
                                         </td>
                                         <td className="corbeille-col-actions" onClick={e => e.stopPropagation()}>
                                             <div className="td-actions">
-                                                {/* Masqués sur écran réduit (voir Editor.css,
+                                                {/* Masqués sur écran réduit (voir Archiviste.css,
                                                     .corbeille-actions-standalone) — repris dans
                                                     le menu "..." juste en dessous. */}
                                                 <button
@@ -611,7 +611,7 @@ function Corbeille({ lectureSeule = false }: { lectureSeule?: boolean } = {}) {
                                                 </button>
 
                                                 {/* Menu "..." compact — visible uniquement sous
-                                                    1100px (voir Editor.css). */}
+                                                    1100px (voir Archiviste.css). */}
                                                 <div className="action-menu-wrapper corbeille-actions-compact">
                                                     <button
                                                         ref={(el) => { menuButtonRefs.current[doc.documentId] = el; }}

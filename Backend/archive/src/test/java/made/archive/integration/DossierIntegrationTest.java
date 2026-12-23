@@ -32,34 +32,34 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import made.archive.dto.DossierDto;
-import made.archive.dto.UniteOrganisationnelleDto;
-import made.archive.entite.Document;
-import made.archive.entite.DocumentStatus;
-import made.archive.entite.Dossier;
-import made.archive.entite.IntegrityLevel;
-import made.archive.entite.Retention;
-import made.archive.entite.Role;
-import made.archive.entite.Role_Name;
-import made.archive.entite.SortFinal;
-import made.archive.entite.TypeAccess;
-import made.archive.entite.TypeDocument;
-import made.archive.entite.UniteOrganisationnelle;
-import made.archive.entite.User;
-import made.archive.exception.BusinessException;
-import made.archive.repository.DocumentRepository;
-import made.archive.repository.DossierRepository;
-import made.archive.repository.GroupeAccessRepository;
-import made.archive.repository.PhysicalLocationRepository;
-import made.archive.repository.RoleRepository;
-import made.archive.repository.TypeDocumentRepository;
-import made.archive.repository.UniteOrganisationnelleRepository;
-import made.archive.repository.UserRepository;
-import made.archive.service.audit.AuditLogService;
-import made.archive.service.document.MeilisearchService;
-import made.archive.service.notification.NotificationService;
-import made.archive.service.organisation.DossierService;
-import made.archive.service.organisation.UniteOrganisationnelleService;
+import made.archive.classement.dto.DossierDto;
+import made.archive.organisation.dto.UniteOrganisationnelleDto;
+import made.archive.document.entite.Document;
+import made.archive.document.entite.DocumentStatus;
+import made.archive.classement.entite.Dossier;
+import made.archive.integrite.entite.IntegrityLevel;
+import made.archive.document.entite.Retention;
+import made.archive.utilisateur.entite.Role;
+import made.archive.utilisateur.entite.Role_Name;
+import made.archive.document.entite.SortFinal;
+import made.archive.document.entite.TypeAccess;
+import made.archive.document.entite.TypeDocument;
+import made.archive.organisation.entite.UniteOrganisationnelle;
+import made.archive.utilisateur.entite.User;
+import made.archive.commun.exception.BusinessException;
+import made.archive.document.repository.DocumentRepository;
+import made.archive.classement.repository.DossierRepository;
+import made.archive.document.repository.GroupeAccessRepository;
+import made.archive.classement.repository.PhysicalLocationRepository;
+import made.archive.utilisateur.repository.RoleRepository;
+import made.archive.document.repository.TypeDocumentRepository;
+import made.archive.organisation.repository.UniteOrganisationnelleRepository;
+import made.archive.utilisateur.repository.UserRepository;
+import made.archive.audit.service.AuditLogService;
+import made.archive.recherche.service.MeilisearchService;
+import made.archive.notification.service.NotificationService;
+import made.archive.classement.service.DossierService;
+import made.archive.organisation.service.UniteOrganisationnelleService;
 
 /**
  * Dossiers : suppression avec toute la sous-arborescence, et verrou d'une branche dès qu'un de ses dossiers contient
@@ -83,8 +83,8 @@ class DossierIntegrationTest
         DataRedisAutoConfiguration.class,
         DataRedisReactiveAutoConfiguration.class
     })
-    @EntityScan(basePackages = "made.archive.entite")
-    @EnableJpaRepositories(basePackages = "made.archive.repository")
+    @EntityScan(basePackages = "made.archive")
+    @EnableJpaRepositories(basePackages = "made.archive")
     static class Config
     {
         @Bean UniteOrganisationnelleService uniteOrganisationnelleService() { return mock(UniteOrganisationnelleService.class); }
@@ -123,7 +123,7 @@ class DossierIntegrationTest
         uo = new UniteOrganisationnelle();
         uo.setNom(nom);
         uo = uoRepository.save(uo);
-        Role role = roleRepository.save(new Role(null, Role_Name.EDITOR));
+        Role role = roleRepository.save(new Role(null, Role_Name.ARCHIVISTE));
         User u = new User();
         u.setNom("Nom"); u.setPrenom("Prenom"); u.setEmail(nom + "@test.local"); u.setPassword("x"); u.setActif(true);
         u.setTelephone("+221" + Math.abs(nom.hashCode() % 100000000));

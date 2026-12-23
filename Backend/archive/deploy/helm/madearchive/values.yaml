@@ -85,7 +85,7 @@ redis:
     requests: { cpu: 50m,  memory: 64Mi }
     limits:   { cpu: 250m, memory: 256Mi }
 
-# ── HSM (clé privée de signature PKI des éditeurs) ─────────────────────────
+# ── HSM (clé privée de signature PKI des archivistes) ─────────────────────────
 # Volontairement PAS auto-généré par ce chart, et le mot de passe n'a rien à
 # faire dans un values.yaml commité : le keystore PKCS12 ET son mot de passe
 # vivent UNIQUEMENT dans un Secret créé hors bande, avant `helm install` :

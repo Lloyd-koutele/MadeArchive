@@ -54,7 +54,7 @@ export const updateUserStatus = async(id, userData) => {
 // DEMANDE de suppression — bloque le compte immédiatement (réversible), puis
 // exécute réellement l'action après un délai de grâce de 2 jours (réelle si le
 // compte n'a jamais servi, sinon logique et irréversible : mot de passe
-// invalidé, clé PKI révoquée si EDITOR ; voir UserService.demanderSuppression
+// invalidé, clé PKI révoquée si ARCHIVISTE ; voir UserService.demanderSuppression
 // côté serveur). Annulable jusque-là via annulerSuppressionUtilisateur.
 export const supprimerUtilisateur = async(id: string) => {
     try{

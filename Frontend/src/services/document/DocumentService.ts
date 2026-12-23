@@ -6,7 +6,7 @@ import api from "../api";
 
 export type TypeAccess     = 'PUBLIC' | 'PRIVE';
 export type IntegrityLevel = 'STANDARD' | 'BLOCKCHAIN';
-export type DocumentStatus = 'PENDING' | 'ACTIVE' | 'ACTIVE_WARNING' | 'CORRUPTED' | 'DELETED';
+export type DocumentStatus = 'PENDING' | 'ACTIVE' | 'ACTIVE_WARNING' | 'CORRUPTED' | 'MISSING' | 'DELETED';
 export type MetaDataType   = 'CHAR' | 'STRING' | 'INTEGER' | 'FLOAT' | 'DOUBLE' | 'BOOLEAN' | 'DATE' | 'TEXT';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -94,7 +94,7 @@ export interface DocumentListItemDto {
     /** ERREUR_ARCHIVAGE | SUPPRESSION_LEGALE | AUTRE | FIN_DE_VIE — null = non renseigné (ancienne suppression). */
     motifSuppression?: string | null;
     commentaireSuppression?: string | null;
-    /** true si le SYSTÈME supprimera ce document seul à l'échéance ; faux = conservation permanente, décision de l'éditeur. */
+    /** true si le SYSTÈME supprimera ce document seul à l'échéance ; faux = conservation permanente, décision de l'archiviste. */
     suppressionAutomatique?: boolean;
     eliminationBloquee?: boolean;
     blocageMotif?: string | null;
@@ -151,7 +151,7 @@ export interface DocumentDetailDto {
     versionLabel:     string | null;
     /** Chaîne complète (v1 → ... → Final), y compris ce document. Vide si jamais versionné. */
     historiqueVersions: DocumentVersionDto[];
-    /** Ce qui a déclenché status === 'CORRUPTED' (hash différent, échec déchiffrement...). Null sinon. */
+    /** Ce qui a déclenché status === 'CORRUPTED' (hash différent, échec déchiffrement...) ou 'MISSING'. Null sinon. */
     corruptionRaison: string | null;
     /** Statut d'avant corbeille (ex. "CORRUPTED") — non-null uniquement quand status === "CORBEILLE". */
     statutAvantCorbeille: string | null;
@@ -406,7 +406,7 @@ export const downloadPdfA = async (id: string, titre: string): Promise<void> => 
  * POST /api/user/docs/{id}/corbeille
  * Envoie un document à la corbeille — n'importe quel document, plus
  * seulement un corrompu. Suppression définitive dans 6 jours, restaurable
- * jusque-là (voir restaurerDocumentDepuisCorbeille). Réservé à un éditeur
+ * jusque-là (voir restaurerDocumentDepuisCorbeille). Réservé à un archiviste
  * ayant accès au document.
  */
 export const envoyerDocumentCorbeille = async (
@@ -423,9 +423,9 @@ export const envoyerDocumentCorbeille = async (
 
 /**
  * POST /api/user/docs/{id}/restaurer?renouvelerRetention=
- * Restaure un document depuis la corbeille — réservé à un éditeur ayant
+ * Restaure un document depuis la corbeille — réservé à un archiviste ayant
  * accès au document. renouvelerRetention : à passer à true UNIQUEMENT après
- * confirmation explicite de l'éditeur quand retentionYearsType (voir
+ * confirmation explicite de l'archiviste quand retentionYearsType (voir
  * DocumentDetailDto) a servi à lui annoncer la nouvelle échéance — le
  * serveur refuse la restauration (erreur métier) si retentionUntil du
  * document est déjà dépassé et que ce n'est pas true, pour ne jamais le
@@ -498,7 +498,7 @@ export const retentionEstDepassee = (retentionUntil: string | null | undefined):
 
 /**
  * Calcule la nouvelle échéance de rétention (depuis AUJOURD'HUI, durée du
- * TYPE de document) à annoncer à l'éditeur avant qu'il ne confirme la
+ * TYPE de document) à annoncer à l'archiviste avant qu'il ne confirme la
  * restauration d'un document dont la rétention est dépassée — purement
  * informatif côté client, le serveur recalcule la même chose de son côté
  * (voir DocumentService.restaurerDepuisCorbeille). null si ce type n'a pas
@@ -517,7 +517,7 @@ export const formaterNouvelleEcheanceRetention = (
  * GET /api/user/docs/corbeille?page=&size=
  * Liste les documents en corbeille visibles par l'utilisateur connecté —
  * ADMIN : tout ; ADMIN_UO : son UO + descendantes (lecture seule côté UI,
- * l'action restaurer reste refusée par le serveur) ; ÉDITEUR : ceux
+ * l'action restaurer reste refusée par le serveur) ; ARCHIVISTE : ceux
  * auxquels il a normalement accès. Fermé à ROLE_USER simple.
  */
 export const getDocumentsCorbeille = async (
@@ -536,7 +536,7 @@ export const getDocumentsCorbeille = async (
 /**
  * PUT /api/user/docs/{id}/metadata
  * Remplace les valeurs de métadonnées d'un document (jamais le fichier, le
- * titre ni le type) — réservé à l'éditeur ayant accès. Si ce document est
+ * titre ni le type) — réservé à l'archiviste ayant accès. Si ce document est
  * le seul de son type, invalide automatiquement les regex OCR de ce type.
  */
 export const modifierMetaDataDocument = async (
@@ -554,12 +554,12 @@ export const modifierMetaDataDocument = async (
 
 /**
  * PUT /api/user/docs/{id}/acces
- * Bascule PUBLIC ↔ PRIVÉ après coup — réservé à l'éditeur ayant accès.
+ * Bascule PUBLIC ↔ PRIVÉ après coup — réservé à l'archiviste ayant accès.
  * Refusé si le document hérite de la confidentialité d'un dossier PRIVÉ
  * (voir DocumentService.modifierAcces côté serveur : il faut alors changer
  * l'accès du dossier, pas celui du document). groupeMembresIds n'a d'effet
  * que si access passe à 'PRIVE' (membres initiaux du nouveau groupe, en
- * plus de l'éditeur qui fait la demande).
+ * plus de l'archiviste qui fait la demande).
  */
 export const modifierAcces = async (
     id: string, access: 'PUBLIC' | 'PRIVE', groupeMembresIds?: string[]
@@ -577,7 +577,7 @@ export const modifierAcces = async (
 /**
  * PUT /api/user/docs/{id}/emplacement?physicalLocationId=...
  * Modifie (ou retire, si physicalLocationId est omis) l'emplacement physique
- * du document — réservé à l'éditeur ayant accès.
+ * du document — réservé à l'archiviste ayant accès.
  */
 export const modifierEmplacementPhysique = async (
     id: string, physicalLocationId: string | null
@@ -598,10 +598,10 @@ export const modifierEmplacementPhysique = async (
  * PUT /api/user/docs/{id}/dossier?dossierId=...&fusionnerGroupes=...
  * Change le dossier du document — omettre dossierId le détache de son dossier
  * actuel ("le faire sortir du dossier") ; le fournir le migre vers ce
- * dossier (qu'il en ait déjà un ou non). Réservé à l'éditeur ayant accès.
+ * dossier (qu'il en ait déjà un ou non). Réservé à l'archiviste ayant accès.
  *
  * fusionnerGroupes : à passer à true seulement après avoir appelé
- * verifierFusionGroupeDossier et obtenu la confirmation de l'éditeur si les
+ * verifierFusionGroupeDossier et obtenu la confirmation de l'archiviste si les
  * groupes diffèrent — voir ce dernier.
  */
 export const modifierDossierDocument = async (
@@ -622,7 +622,7 @@ export const modifierDossierDocument = async (
 /**
  * GET /api/user/docs/{id}/dossier/{dossierId}/verifier-fusion-groupe
  * À appeler avant modifierDossierDocument quand le document et le dossier
- * cible sont tous les deux privés, pour savoir s'il faut avertir l'éditeur
+ * cible sont tous les deux privés, pour savoir s'il faut avertir l'archiviste
  * qu'un rattachement fusionnera les deux groupes d'accès.
  */
 export interface FusionGroupeCheckDto {
@@ -644,7 +644,7 @@ export const verifierFusionGroupeDossier = async (
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
-// UPLOAD & CRÉATION (/api/editor/*)
+// UPLOAD & CRÉATION (/api/archiviste/*)
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
@@ -696,7 +696,7 @@ export interface OcrPreviewResponseDto {
 }
 
 /**
- * POST /api/editor/ocr-preview
+ * POST /api/archiviste/ocr-preview
  * Phase 1 : envoi du fichier pour OCR preview (pas de persisted en BD).
  */
 export const uploadDocumentOcrPreview = async (
@@ -707,7 +707,7 @@ export const uploadDocumentOcrPreview = async (
     formData.append('file', file);
     formData.append('typeDocumentId', String(typeDocumentId));
     try {
-        const response = await api.post('/editor/ocr-preview', formData, {
+        const response = await api.post('/archiviste/ocr-preview', formData, {
             headers: { 'Content-Type': 'multipart/form-data' },
         });
         console.log('[DIAG-OCR] Réponse brute serveur:', JSON.stringify(response.data, null, 2));
@@ -751,14 +751,14 @@ export const isSessionExpired = (error: any): boolean =>
     error?.error === 'SESSION_EXPIRED' || error?.message?.includes('Session expirée');
 
 /**
- * POST /api/editor/finalize-upload
+ * POST /api/archiviste/finalize-upload
  * Phase 2 : finalisation avec validation et persisting en BD.
  */
 export const finalizeUploadDocument = async (
     request: FinalizeUploadRequestDto,
 ): Promise<DocumentUploadResultDto> => {
     try {
-        const response = await api.post('/editor/finalize-upload', request);
+        const response = await api.post('/archiviste/finalize-upload', request);
         return response.data;
     } catch (error: any) {
         const errorData = error.response?.data;
@@ -800,7 +800,7 @@ export interface OcrPreviewItemDto {
      *  échouée. Sinon, plus petite taille de police (pt) trouvée dans le PDF
      *  converti — voir DocumentOcrService.mesurerPoliceMinimalePt côté serveur. */
     policeMinPt?:        number;
-    /** Avertissements du contrôle du type réel du fichier : l'éditeur assume l'archivage tel quel. */
+    /** Avertissements du contrôle du type réel du fichier : l'archiviste assume l'archivage tel quel. */
     avertissements?:     string[];
     /** Fichier refusé car DÉJÀ archivé dans l'unité : le document existant, affichable (absent s'il est privé et inaccessible). */
     documentExistant?:   DocumentSimilaireDto;
@@ -818,7 +818,7 @@ export interface BulkFinalizeRequestDto {
 }
 
 /**
- * GET /api/editor/ocr-preview/{sessionId}/pdf
+ * GET /api/archiviste/ocr-preview/{sessionId}/pdf
  * Récupère le PDF déjà généré pendant la Phase 1 OCR (aucune conversion
  * supplémentaire) — pour l'aperçu du document à l'écran de validation, à
  * côté des champs de métadonnées. Retourne un Blob URL utilisable dans un
@@ -826,14 +826,14 @@ export interface BulkFinalizeRequestDto {
  * Excel, image...) : c'est le PDF déjà uniformisé côté serveur.
  */
 export const getOcrPreviewPdfUrl = async (sessionId: string): Promise<string> => {
-    const response = await api.get(`/editor/ocr-preview/${sessionId}/pdf`, {
+    const response = await api.get(`/archiviste/ocr-preview/${sessionId}/pdf`, {
         responseType: 'blob',
     });
     return URL.createObjectURL(response.data);
 };
 
 /**
- * POST /api/editor/docs/bulk/same-type/ocr-preview
+ * POST /api/archiviste/docs/bulk/same-type/ocr-preview
  * Lance l'OCR Phase 1 sur N fichiers du même type.
  * Retourne un sessionId + suggestions par fichier.
  */
@@ -848,7 +848,7 @@ export const bulkSameTypeOcrPreview = async (
     formData.append('uploadedById', uploadedById);
     try {
         const response = await api.post(
-            '/editor/docs/bulk/same-type/ocr-preview',
+            '/archiviste/docs/bulk/same-type/ocr-preview',
             formData,
             { headers: { 'Content-Type': 'multipart/form-data' } },
         );
@@ -861,7 +861,7 @@ export const bulkSameTypeOcrPreview = async (
 };
 
 /**
- * POST /api/editor/docs/bulk/same-type/finalize
+ * POST /api/archiviste/docs/bulk/same-type/finalize
  * Finalise chaque document avec les métadonnées validées par le client.
  */
 export const bulkSameTypeFinalize = async (
@@ -869,7 +869,7 @@ export const bulkSameTypeFinalize = async (
 ): Promise<BulkUploadReportDto> => {
     try {
         const response = await api.post(
-            '/editor/docs/bulk/same-type/finalize',
+            '/archiviste/docs/bulk/same-type/finalize',
             bulkRequest,
         );
         return response.data;
@@ -922,13 +922,13 @@ export interface WebImportPreviewResponseDto {
 }
 
 /**
- * POST /api/editor/docs/bulk/same-type/web/preview
+ * POST /api/archiviste/docs/bulk/same-type/web/preview
  * Découvre les fichiers derrière un lien (fichier direct ou page web listant
  * des documents) SANS les télécharger — pour affichage d'une confirmation.
  */
 export const previewImportWeb = async (url: string): Promise<WebImportPreviewResponseDto> => {
     try {
-        const response = await api.post('/editor/docs/bulk/same-type/web/preview', { url });
+        const response = await api.post('/archiviste/docs/bulk/same-type/web/preview', { url });
         return response.data;
     } catch (error: any) {
         throw new Error(
@@ -938,7 +938,7 @@ export const previewImportWeb = async (url: string): Promise<WebImportPreviewRes
 };
 
 /**
- * POST /api/editor/docs/bulk/same-type/web/ocr-preview
+ * POST /api/archiviste/docs/bulk/same-type/web/ocr-preview
  * Télécharge les fichiers confirmés par l'utilisateur puis lance l'OCR Phase 1
  * sur chacun. Retourne le même BulkOcrPreviewResponseDto que les autres sources.
  */
@@ -948,7 +948,7 @@ export const bulkSameTypeOcrPreviewFromWeb = async (
     uploadedById:   string,
 ): Promise<BulkOcrPreviewResponseDto> => {
     try {
-        const response = await api.post('/editor/docs/bulk/same-type/web/ocr-preview', {
+        const response = await api.post('/archiviste/docs/bulk/same-type/web/ocr-preview', {
             fichiersUrls, typeDocumentId, uploadedById,
         });
         return response.data;
@@ -960,16 +960,16 @@ export const bulkSameTypeOcrPreviewFromWeb = async (
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
-// GESTION DES TYPES & MÉTADONNÉES (/api/editor/*)
+// GESTION DES TYPES & MÉTADONNÉES (/api/archiviste/*)
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * GET /api/editor/types-documents
+ * GET /api/archiviste/types-documents
  * Liste tous les types de documents.
  */
 export const getAllTypeDocuments = async (): Promise<TypeDocumentDto[]> => {
     try {
-        const response = await api.get('/editor/types-documents');
+        const response = await api.get('/archiviste/types-documents');
         return response.data;
     } catch (error: any) {
         throw error.response?.data?.message
@@ -979,12 +979,12 @@ export const getAllTypeDocuments = async (): Promise<TypeDocumentDto[]> => {
 };
 
 /**
- * GET /api/editor/types-documents/{id}
+ * GET /api/archiviste/types-documents/{id}
  * Récupère un type de document par ID.
  */
 export const getTypeDocumentById = async (id: number): Promise<TypeDocumentDto> => {
     try {
-        const response = await api.get(`/editor/types-documents/${id}`);
+        const response = await api.get(`/archiviste/types-documents/${id}`);
         return response.data;
     } catch (error: any) {
         throw error.response?.data?.message
@@ -994,12 +994,12 @@ export const getTypeDocumentById = async (id: number): Promise<TypeDocumentDto> 
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
-// AUTRES ENDPOINTS (/api/editor/*)
+// AUTRES ENDPOINTS (/api/archiviste/*)
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * GET /api/editor/uo/{uoId}/users
- * Récupère les utilisateurs de l'UO donnée. Anciennement /api/editor/users
+ * GET /api/archiviste/uo/{uoId}/users
+ * Récupère les utilisateurs de l'UO donnée. Anciennement /api/archiviste/users
  * (sans scope d'UO) : cette route n'a jamais existé côté backend.
  * Volontairement PAS utilisé pour le choix des membres d'un groupe d'accès
  * (voir getCandidatsGroupe ci-dessous) : ne renvoie que les collègues de
@@ -1007,7 +1007,7 @@ export const getTypeDocumentById = async (id: number): Promise<TypeDocumentDto> 
  */
 export const getAllUsers = async (uoId: number): Promise<UserDto[]> => {
     try {
-        const response = await api.get(`/editor/uo/${uoId}/users`);
+        const response = await api.get(`/archiviste/uo/${uoId}/users`);
         return response.data;
     } catch (error: any) {
         throw new Error(
@@ -1017,7 +1017,7 @@ export const getAllUsers = async (uoId: number): Promise<UserDto[]> => {
 };
 
 /**
- * GET /api/editor/uo/{uoId}/candidats-groupe
+ * GET /api/archiviste/uo/{uoId}/candidats-groupe
  * Utilisateurs proposables comme membres d'un groupe d'accès (document ou
  * dossier privé) À LA CRÉATION — collègues de l'UO donnée, PLUS tous les
  * ADMIN globaux (même règle que GroupeService.getDisponibles /
@@ -1026,7 +1026,7 @@ export const getAllUsers = async (uoId: number): Promise<UserDto[]> => {
  */
 export const getCandidatsGroupe = async (uoId: number): Promise<UserDto[]> => {
     try {
-        const response = await api.get(`/editor/uo/${uoId}/candidats-groupe`);
+        const response = await api.get(`/archiviste/uo/${uoId}/candidats-groupe`);
         return response.data;
     } catch (error: any) {
         throw new Error(

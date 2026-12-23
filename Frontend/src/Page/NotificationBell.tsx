@@ -11,6 +11,8 @@ import '../Style/Page/NotificationBell.css';
 
 const TYPE_ICONS: Record<string, string> = {
     DOCUMENT_CORROMPU: 'fa-solid fa-triangle-exclamation notif-icon-corrompu',
+    DOCUMENT_INTROUVABLE: 'fa-solid fa-file-circle-question notif-icon-corrompu',
+    DOCUMENT_RETROUVE:    'fa-solid fa-file-circle-check notif-icon-ajoute',
     DOCUMENT_AJOUTE:   'fa-solid fa-file-circle-plus notif-icon-ajoute',
     DOSSIER_CREE:       'fa-solid fa-folder-plus notif-icon-dossier',
     UO_CREEE:          'fa-solid fa-sitemap notif-icon-dossier',

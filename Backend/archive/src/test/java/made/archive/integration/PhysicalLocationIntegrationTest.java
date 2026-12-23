@@ -32,34 +32,34 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import made.archive.dto.PhysicalLocationArborescenceRequestDto;
-import made.archive.dto.PhysicalLocationNodeDto;
-import made.archive.dto.PhysicalLocationTreeNodeDto;
-import made.archive.dto.UniteOrganisationnelleDto;
-import made.archive.entite.Document;
-import made.archive.entite.DocumentStatus;
-import made.archive.entite.Dossier;
-import made.archive.entite.IntegrityLevel;
-import made.archive.entite.Retention;
-import made.archive.entite.SortFinal;
-import made.archive.entite.TypeAccess;
-import made.archive.entite.TypeDocument;
-import made.archive.entite.PhysicalLocation;
-import made.archive.entite.Role;
-import made.archive.entite.Role_Name;
-import made.archive.entite.UniteOrganisationnelle;
-import made.archive.entite.User;
-import made.archive.exception.BusinessException;
-import made.archive.repository.DocumentRepository;
-import made.archive.repository.DossierRepository;
-import made.archive.repository.PhysicalLocationRepository;
-import made.archive.repository.RoleRepository;
-import made.archive.repository.TypeDocumentRepository;
-import made.archive.repository.UniteOrganisationnelleRepository;
-import made.archive.repository.UserRepository;
-import made.archive.service.audit.AuditLogService;
-import made.archive.service.organisation.PhysicalLocationService;
-import made.archive.service.organisation.UniteOrganisationnelleService;
+import made.archive.classement.dto.PhysicalLocationArborescenceRequestDto;
+import made.archive.classement.dto.PhysicalLocationNodeDto;
+import made.archive.classement.dto.PhysicalLocationTreeNodeDto;
+import made.archive.organisation.dto.UniteOrganisationnelleDto;
+import made.archive.document.entite.Document;
+import made.archive.document.entite.DocumentStatus;
+import made.archive.classement.entite.Dossier;
+import made.archive.integrite.entite.IntegrityLevel;
+import made.archive.document.entite.Retention;
+import made.archive.document.entite.SortFinal;
+import made.archive.document.entite.TypeAccess;
+import made.archive.document.entite.TypeDocument;
+import made.archive.classement.entite.PhysicalLocation;
+import made.archive.utilisateur.entite.Role;
+import made.archive.utilisateur.entite.Role_Name;
+import made.archive.organisation.entite.UniteOrganisationnelle;
+import made.archive.utilisateur.entite.User;
+import made.archive.commun.exception.BusinessException;
+import made.archive.document.repository.DocumentRepository;
+import made.archive.classement.repository.DossierRepository;
+import made.archive.classement.repository.PhysicalLocationRepository;
+import made.archive.utilisateur.repository.RoleRepository;
+import made.archive.document.repository.TypeDocumentRepository;
+import made.archive.organisation.repository.UniteOrganisationnelleRepository;
+import made.archive.utilisateur.repository.UserRepository;
+import made.archive.audit.service.AuditLogService;
+import made.archive.classement.service.PhysicalLocationService;
+import made.archive.organisation.service.UniteOrganisationnelleService;
 
 /**
  * Emplacements physiques : un nœud devenu "chemin" ne garde ni capacité ni contrainte (jamais une erreur pour une valeur
@@ -83,8 +83,8 @@ class PhysicalLocationIntegrationTest
         DataRedisAutoConfiguration.class,
         DataRedisReactiveAutoConfiguration.class
     })
-    @EntityScan(basePackages = "made.archive.entite")
-    @EnableJpaRepositories(basePackages = "made.archive.repository")
+    @EntityScan(basePackages = "made.archive")
+    @EnableJpaRepositories(basePackages = "made.archive")
     static class Config
     {
         @Bean UniteOrganisationnelleService uniteOrganisationnelleService() { return mock(UniteOrganisationnelleService.class); }
@@ -114,9 +114,9 @@ class PhysicalLocationIntegrationTest
     @Autowired private TypeDocumentRepository typeDocumentRepository;
     @Autowired private DossierRepository dossierRepository;
 
-    private User editeur(UniteOrganisationnelle uo)
+    private User archiviste(UniteOrganisationnelle uo)
     {
-        Role role = roleRepository.save(new Role(null, Role_Name.EDITOR));
+        Role role = roleRepository.save(new Role(null, Role_Name.ARCHIVISTE));
         User u = new User();
         u.setNom("Nom"); u.setPrenom("Prenom"); u.setEmail("emp@test.local"); u.setPassword("x"); u.setActif(true);
         u.setTelephone("+221700000042");
@@ -156,7 +156,7 @@ class PhysicalLocationIntegrationTest
         UniteOrganisationnelle uo = new UniteOrganisationnelle();
         uo.setNom("UO-Emplacements");
         uo = uoRepository.save(uo);
-        User ed = editeur(uo);
+        User ed = archiviste(uo);
 
         // Scénario : "Cartons A" créé en point de stockage avec une capacité, puis repassé en chemin avant "Créer"
         PhysicalLocationNodeDto racine = creer(uo, ed, noeud("Batiment B", false, null,
@@ -175,7 +175,7 @@ class PhysicalLocationIntegrationTest
         UniteOrganisationnelle uo = new UniteOrganisationnelle();
         uo.setNom("UO-Conversion");
         uo = uoRepository.save(uo);
-        User ed = editeur(uo);
+        User ed = archiviste(uo);
 
         PhysicalLocationNodeDto racine = creer(uo, ed, noeud("Batiment", false, null,
             noeud("Boite", true, 10)));
@@ -187,7 +187,7 @@ class PhysicalLocationIntegrationTest
         PhysicalLocation boite = locationRepository.findById(boiteId).orElseThrow();
         assertThat(boite.isStoragePoint()).isFalse();
         assertThat(boite.getCapaciteMax()).isNull();
-        assertThat(boite.getModeContrainte()).isEqualTo(made.archive.entite.LocationModeContrainte.LIBRE);
+        assertThat(boite.getModeContrainte()).isEqualTo(made.archive.classement.entite.LocationModeContrainte.LIBRE);
 
         // Un nœud qui n'est pas une racine peut redevenir un point de stockage... à condition de donner sa capacité
         assertThatThrownBy(() -> service.changerTypeStockage(boiteId, true, null, ed))
@@ -207,7 +207,7 @@ class PhysicalLocationIntegrationTest
         uo.setNom("UO-Capacite");
         uo = uoRepository.save(uo);
         final UniteOrganisationnelle uoFinale = uo;
-        User ed = editeur(uo);
+        User ed = archiviste(uo);
 
         // Création : un point de stockage sans capacité, ou avec une capacité nulle, est refusé
         assertThatThrownBy(() -> creer(uoFinale, ed, noeud("Batiment", false, null, noeud("Boite", true, null))))
@@ -232,7 +232,7 @@ class PhysicalLocationIntegrationTest
         UniteOrganisationnelle uo = new UniteOrganisationnelle();
         uo.setNom("UO-Racine");
         uo = uoRepository.save(uo);
-        User ed = editeur(uo);
+        User ed = archiviste(uo);
 
         PhysicalLocationNodeDto racine = creer(uo, ed, noeud("Batiment A", false, null));
 
@@ -268,7 +268,7 @@ class PhysicalLocationIntegrationTest
         UniteOrganisationnelle uo = new UniteOrganisationnelle();
         uo.setNom("UO-Contenu");
         uo = uoRepository.save(uo);
-        User ed = editeur(uo);
+        User ed = archiviste(uo);
         when(uoServiceMock.getUoIdsVisiblesPourLecture(any())).thenReturn(null);
 
         PhysicalLocationNodeDto racine = creer(uo, ed, noeud("Batiment", false, null, noeud("Boite", true, 10)));

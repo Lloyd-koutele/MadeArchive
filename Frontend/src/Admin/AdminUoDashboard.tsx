@@ -36,7 +36,7 @@ import { useNotify } from "../notifications/NotificationProvider";
 import { useConfirm } from "../notifications/ConfirmProvider";
 
 interface RoleField {
-    name: "ADMIN" | "ADMIN_UO" | "EDITOR" | "USER";
+    name: "ADMIN" | "ADMIN_UO" | "ARCHIVISTE" | "USER";
 }
 
 interface User {
@@ -578,7 +578,7 @@ function AdminUoDashboard() {
 
                     {/* DANS .main-content, pas à côté : même piège de centrage que
                         documenté pour le modal d'import de documents
-                        (EditorDasboard.tsx) — un modal frère de .main-content se
+                        (ArchivisteDasboard.tsx) — un modal frère de .main-content se
                         centre sur toute la fenêtre (sidebar comprise) au lieu de
                         se centrer sur la seule zone de contenu. */}
                     <Modal

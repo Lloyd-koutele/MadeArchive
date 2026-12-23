@@ -43,6 +43,8 @@ const ACTION_LABELS: Record<AuditAction, string> = {
     DOCUMENT_UPLOAD_ECHOUE: 'Échec d\'archivage',
     DOCUMENT_NOUVELLE_VERSION: 'Nouvelle version de document',
     DOCUMENT_CORRUPTION_DETECTEE: 'Corruption détectée',
+    DOCUMENT_INTROUVABLE: 'Fichier introuvable',
+    DOCUMENT_RETROUVE: 'Fichier retrouvé',
     DOCUMENT_CONSULTE: 'Document consulté',
     DOCUMENT_TELECHARGE: 'Document téléchargé',
     DOCUMENT_RECHERCHE: 'Recherche effectuée',

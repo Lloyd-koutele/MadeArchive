@@ -9,7 +9,7 @@ import { useNotify } from "../notifications/NotificationProvider";
 import PhoneNumberField, { isValidPhoneNumber } from "../components/PhoneNumberField";
 
 interface RoleField {
-    name: "ADMIN" | "ADMIN_UO" | "EDITOR" | "USER";
+    name: "ADMIN" | "ADMIN_UO" | "ARCHIVISTE" | "USER";
 }
 
 interface UserProfile {

@@ -1,4 +1,4 @@
-/* ─── Editor & User — charte chocolat ─── */
+/* ─── Archiviste & User — charte chocolat ─── */
 
 /* ── Alertes upload ── */
 .up-alert {
@@ -127,7 +127,7 @@
     gap: 0.75rem;
 }
 
-/* Radiogroup Public/Privé — centré en tant que paire, voir Editor.css (même
+/* Radiogroup Public/Privé — centré en tant que paire, voir Archiviste.css (même
    règle dupliquée ici — les deux fichiers sont bundlés globalement, donc les
    deux doivent rester identiques pour ne pas se marcher dessus au hasard de
    l'ordre d'import). */

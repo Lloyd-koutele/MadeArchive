@@ -7,7 +7,7 @@ import PhoneNumberField, { isValidPhoneNumber } from '../components/PhoneNumberF
 import '../Style/Admin/UpdateUser.css';
 
 interface RoleField {
-    name: "ADMIN" | "ADMIN_UO" | "EDITOR" | "USER";
+    name: "ADMIN" | "ADMIN_UO" | "ARCHIVISTE" | "USER";
 }
 
 interface UserForm {
@@ -251,11 +251,11 @@ function UpdateUser({ initialData, onsuccess, restrictToUO }: UpdateUserProps) {
                             <label className="checkbox-label">
                                 <input
                                     type="checkbox"
-                                    value="EDITOR"
-                                    checked={user.roles.some(r => r.name === "EDITOR")}
+                                    value="ARCHIVISTE"
+                                    checked={user.roles.some(r => r.name === "ARCHIVISTE")}
                                     onChange={handleRoleChange}
                                 />
-                                Éditeur
+                                Archiviste
                             </label>
 
                             <label className="checkbox-label">

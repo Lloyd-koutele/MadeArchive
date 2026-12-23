@@ -51,7 +51,7 @@
     font-size: clamp(0.78rem, 1.3vw, 0.875rem);
     vertical-align: middle;
     /* Chaque ligne tient sur UNE seule ligne visuelle (ex: "Marvin Lloyd",
-       "Administrateur d'unité, Éditeur, Utilisateur" ne doivent jamais
+       "Administrateur d'unité, Archiviste, Utilisateur" ne doivent jamais
        retomber sur 2 lignes et agrandir la hauteur de la ligne) — si le
        contenu ne rentre pas, .table-container fait défiler horizontalement
        plutôt que de laisser le texte s'enrouler. */

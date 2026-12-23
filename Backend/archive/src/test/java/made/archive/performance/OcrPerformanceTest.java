@@ -30,12 +30,12 @@ import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import made.archive.config.TesseractProperties;
-import made.archive.repository.OcrResultRepository;
-import made.archive.security.DocumentEncryptionService;
-import made.archive.service.document.OcrService;
-import made.archive.service.document.TesseractDictionaryService;
-import made.archive.service.storage.StorageService;
+import made.archive.ocr.config.TesseractProperties;
+import made.archive.ocr.repository.OcrResultRepository;
+import made.archive.cryptographie.service.DocumentEncryptionService;
+import made.archive.ocr.service.OcrService;
+import made.archive.ocr.service.TesseractDictionaryService;
+import made.archive.stockage.service.StorageService;
 
 /**
  * Mesure du critère de performance « OCR < 3 s par page (scans de bonne qualité, 300 DPI minimum) » (mémoire §2.4.3).

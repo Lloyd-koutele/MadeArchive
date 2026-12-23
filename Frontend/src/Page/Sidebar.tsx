@@ -9,7 +9,7 @@ interface SidebarProps {
     children: React.ReactNode;
     /** Optionnel — rend l'en-tête (logo + libellé du panneau) cliquable,
      *  pour un retour rapide à la vue principale quand la sidebar n'a plus
-     *  de bouton dédié pour ça (voir EditorDasboard, qui n'a que "Mon
+     *  de bouton dédié pour ça (voir ArchivisteDasboard, qui n'a que "Mon
      *  Profil" comme autre destination). Pas d'effet si omis (autres
      *  consommateurs de Sidebar inchangés). */
     onTitleClick?: () => void;
@@ -18,14 +18,14 @@ interface SidebarProps {
 const ROLE_LABELS: Record<string, string> = {
     ADMIN: 'Administrateur',
     ADMIN_UO: "Administrateur d'unité",
-    EDITOR: 'Éditeur',
+    ARCHIVISTE: 'Archiviste',
     USER: 'Utilisateur'
 };
 
 // Mapping rôle → route : une seule source de vérité (authService.ROUTES), pas de
 // copie locale — c'est justement cette duplication (trois copies désynchronisées :
-// ici, App.tsx, authService.tsx) qui avait laissé /editeur trainer alors que la
-// route réelle était devenue /editor.
+// ici, App.tsx, authService.tsx) qui avait laissé une ancienne route trainer alors
+// que la route réelle avait changé.
 const ROLE_ROUTES = ROUTES;
 
 // Libellé du panneau. ADMIN et ADMIN_UO partagent le même intitulé : la
@@ -33,7 +33,7 @@ const ROLE_ROUTES = ROUTES;
 const PANEL_LABELS: Record<string, string> = {
     ADMIN:    'Admin Panel',
     ADMIN_UO: 'Admin Panel',
-    EDITOR:   'Éditeur Panel',
+    ARCHIVISTE:   'Archiviste Panel',
     USER:     'User Panel'
 };
 
@@ -41,7 +41,7 @@ const PANEL_LABELS: Record<string, string> = {
 const PANEL_INITIALES: Record<string, string> = {
     ADMIN:    'A',
     ADMIN_UO: 'A',
-    EDITOR:   'E',
+    ARCHIVISTE:   'Ar',
     USER:     'U'
 };
 
@@ -76,7 +76,7 @@ function Sidebar({ title, children, onTitleClick }: SidebarProps) {
     // currentPath.startsWith(path) seul confondrait "/admin_uo" avec le préfixe
     // "/admin" (c'est un préfixe de CARACTÈRES, pas de SEGMENT d'URL) — exiger une
     // égalité exacte ou un "/" juste après le préfixe évite cette collision tout en
-    // gardant la correspondance pour un futur sous-chemin (ex. "/editor/documents/123").
+    // gardant la correspondance pour un futur sous-chemin (ex. "/archiviste/documents/123").
     const currentRole = Object.entries(ROLE_ROUTES)
         .find(([, path]) => currentPath === path || currentPath.startsWith(path + '/'))?.[0] || '';
 
@@ -91,7 +91,7 @@ function Sidebar({ title, children, onTitleClick }: SidebarProps) {
     // getMyUO() ci-dessous), pas celle en cours de navigation dans l'arbre
     // (currentUOId côté AdminUoDashboard) : l'arbre peut se déplacer sur une
     // UO descendante sans que ça change qui administre le compte.
-    const afficheUO = roleAffiche === 'EDITOR' || roleAffiche === 'USER' || roleAffiche === 'ADMIN_UO';
+    const afficheUO = roleAffiche === 'ARCHIVISTE' || roleAffiche === 'USER' || roleAffiche === 'ADMIN_UO';
 
     // undefined = en cours de chargement, null = aucune UO rattachée
     const [uoNom, setUoNom] = useState<string | null | undefined>(undefined);

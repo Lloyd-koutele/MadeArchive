@@ -12,7 +12,7 @@ interface DeplacerDossierModalProps {
     uoId: number;
     /** Documents ciblés — déjà filtrés par l'appelant sur peutModifierDossier
      *  (même prédicat serveur que peutGererCorbeille, voir DocumentService
-     *  côté backend : estEditeur(user) && accès au document). */
+     *  côté backend : estArchiviste(user) && accès au document). */
     documents: DocumentListItemDto[];
     onSuccess: () => void;
 }
@@ -20,7 +20,7 @@ interface DeplacerDossierModalProps {
 /**
  * Déplace en lot les documents sélectionnés vers un dossier — ouvert depuis
  * le menu contextuel (Cmd/Ctrl+clic + clic droit, voir
- * DocumentsAccessible.tsx/MesDocumentsEditor.tsx). Reprend la logique de
+ * DocumentsAccessible.tsx/MesDocumentsArchiviste.tsx). Reprend la logique de
  * vérification de fusion de groupe (documents privés) qui vivait auparavant
  * dans DossierAttachSection avant son passage en lecture seule — appliquée
  * ici DOCUMENT PAR DOCUMENT puisqu'un lot peut mélanger des documents publics

@@ -24,10 +24,10 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import made.archive.entite.AuditAction;
-import made.archive.entite.AuditCible;
-import made.archive.entite.JournalAudit;
-import made.archive.repository.JournalAuditRepository;
+import made.archive.audit.entite.AuditAction;
+import made.archive.audit.entite.AuditCible;
+import made.archive.audit.entite.JournalAudit;
+import made.archive.audit.repository.JournalAuditRepository;
 
 /** Le journal d'un document = ses entrées + celles de SON groupe d'accès, jamais celles d'un autre document/groupe. */
 @Tag("integration")
@@ -48,8 +48,8 @@ class DocumentJournalIntegrationTest
         DataRedisAutoConfiguration.class,
         DataRedisReactiveAutoConfiguration.class
     })
-    @EntityScan(basePackages = "made.archive.entite")
-    @EnableJpaRepositories(basePackages = "made.archive.repository")
+    @EntityScan(basePackages = "made.archive")
+    @EnableJpaRepositories(basePackages = "made.archive")
     static class Config {}
 
     @Container

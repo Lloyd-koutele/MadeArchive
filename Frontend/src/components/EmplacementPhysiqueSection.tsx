@@ -2,7 +2,7 @@ import type { DocumentDetailDto } from '../services/document/DocumentService';
 
 /**
  * Affiche l'emplacement physique d'un document — LECTURE SEULE (partagé
- * entre document/DocumentsAccessible.tsx et Editor/MesDocumentsEditor.tsx).
+ * entre document/DocumentsAccessible.tsx et Archiviste/MesDocumentsArchiviste.tsx).
  * Le changement d'emplacement se fait désormais depuis la liste des
  * documents (sélection Cmd/Ctrl+clic + clic droit → "Changer l'emplacement
  * physique"), jamais depuis le détail d'un document — un seul point

@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import made.archive.config.WebImportHttpProperties;
+import made.archive.importweb.config.WebImportHttpProperties;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -5,7 +5,7 @@ import RolesFitCell from './RolesFitCell';
 import '../Style/Admin/UserTable.css';
 
 interface RoleField {
-    name: "ADMIN" | "ADMIN_UO" | "EDITOR" | "USER";
+    name: "ADMIN" | "ADMIN_UO" | "ARCHIVISTE" | "USER";
 }
 
 interface User {
@@ -61,7 +61,7 @@ const UserTable = memo(({ user, onAction, actionInProgress, onRemoveFromUO, onRe
         switch (normalizeRole(role)) {
             case 'ADMIN': return 'Administrateur';
             case 'ADMIN_UO': return "Administrateur d'unité";
-            case 'EDITOR': return 'Éditeur';
+            case 'ARCHIVISTE': return 'Archiviste';
             case 'USER': return 'Utilisateur';
             default: return role;
         }
@@ -76,7 +76,7 @@ const UserTable = memo(({ user, onAction, actionInProgress, onRemoveFromUO, onRe
     // détermine quel rôle afficher en titre du bouton (le plus "élevé"), les
     // autres allant dans la liste déroulante plutôt qu'un compte brut (voir
     // le rendu de la colonne "Rôle" plus bas).
-    const ROLE_PRIORITY = ['ADMIN', 'ADMIN_UO', 'EDITOR', 'USER'];
+    const ROLE_PRIORITY = ['ADMIN', 'ADMIN_UO', 'ARCHIVISTE', 'USER'];
     const rolesParPriorite = (u: User) =>
         [...(u.roles || [])].sort(
             (a, b) => ROLE_PRIORITY.indexOf(normalizeRole(a.name)) - ROLE_PRIORITY.indexOf(normalizeRole(b.name))

@@ -5,7 +5,7 @@ import {
 import type { MembreDto } from '../services/document/GroupeService';
 import { useNotify } from '../notifications/NotificationProvider';
 import { useConfirm } from '../notifications/ConfirmProvider';
-import '../Style/Editor/Editor.css';
+import '../Style/Archiviste/Archiviste.css';
 
 interface GestionGroupeDossierProps {
     dossierId: number;

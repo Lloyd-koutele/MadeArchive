@@ -4,7 +4,7 @@ import { getEmplacementsDisponibles } from '../services/organisation/PhysicalLoc
 import type { PhysicalLocationDto } from '../services/organisation/PhysicalLocationService';
 import Modal from '../Page/Modal';
 import { useNotify } from '../notifications/NotificationProvider';
-import '../Style/Editor/Editor.css';
+import '../Style/Archiviste/Archiviste.css';
 
 /** Valeur de sélection distincte de "" (placeholder non choisi) pour un
  *  détachement volontaire — évite qu'ouvrir la modale puis cliquer tout de
@@ -25,7 +25,7 @@ interface EmplacementPhysiqueModalProps {
 /**
  * Réassigne en lot l'emplacement physique des documents sélectionnés —
  * ouvert depuis le menu contextuel (Cmd/Ctrl+clic + clic droit, voir
- * DocumentsAccessible.tsx/MesDocumentsEditor.tsx). Reprend la logique qui
+ * DocumentsAccessible.tsx/MesDocumentsArchiviste.tsx). Reprend la logique qui
  * vivait auparavant dans EmplacementPhysiqueSection avant son passage en
  * lecture seule.
  */

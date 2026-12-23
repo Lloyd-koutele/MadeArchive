@@ -32,24 +32,24 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import made.archive.dto.PlanClassementNoeudDto;
-import made.archive.dto.PlanClassementNoeudRequestDto;
-import made.archive.entite.PlanClassementNoeud;
-import made.archive.entite.Retention;
-import made.archive.entite.Role;
-import made.archive.entite.Role_Name;
-import made.archive.entite.TypeDocument;
-import made.archive.entite.UniteOrganisationnelle;
-import made.archive.entite.User;
-import made.archive.exception.BusinessException;
-import made.archive.repository.PlanClassementNoeudRepository;
-import made.archive.repository.RoleRepository;
-import made.archive.repository.TypeDocumentRepository;
-import made.archive.repository.UniteOrganisationnelleRepository;
-import made.archive.repository.UserRepository;
-import made.archive.service.audit.AuditLogService;
-import made.archive.service.organisation.PlanClassementService;
-import made.archive.service.organisation.UniteOrganisationnelleService;
+import made.archive.classement.dto.PlanClassementNoeudDto;
+import made.archive.classement.dto.PlanClassementNoeudRequestDto;
+import made.archive.classement.entite.PlanClassementNoeud;
+import made.archive.document.entite.Retention;
+import made.archive.utilisateur.entite.Role;
+import made.archive.utilisateur.entite.Role_Name;
+import made.archive.document.entite.TypeDocument;
+import made.archive.organisation.entite.UniteOrganisationnelle;
+import made.archive.utilisateur.entite.User;
+import made.archive.commun.exception.BusinessException;
+import made.archive.classement.repository.PlanClassementNoeudRepository;
+import made.archive.utilisateur.repository.RoleRepository;
+import made.archive.document.repository.TypeDocumentRepository;
+import made.archive.organisation.repository.UniteOrganisationnelleRepository;
+import made.archive.utilisateur.repository.UserRepository;
+import made.archive.audit.service.AuditLogService;
+import made.archive.classement.service.PlanClassementService;
+import made.archive.organisation.service.UniteOrganisationnelleService;
 
 /**
  * Plan de classement : arbre par UO, unicité du code, déplacement sans cycle,
@@ -74,8 +74,8 @@ class PlanClassementIntegrationTest
         DataRedisAutoConfiguration.class,
         DataRedisReactiveAutoConfiguration.class
     })
-    @EntityScan(basePackages = "made.archive.entite")
-    @EnableJpaRepositories(basePackages = "made.archive.repository")
+    @EntityScan(basePackages = "made.archive")
+    @EnableJpaRepositories(basePackages = "made.archive")
     static class Config
     {
         @Bean
@@ -88,7 +88,7 @@ class PlanClassementIntegrationTest
         PlanClassementService planClassementService(
             PlanClassementNoeudRepository noeudRepository,
             TypeDocumentRepository typeDocumentRepository,
-            made.archive.repository.DocumentRepository documentRepository,
+            made.archive.document.repository.DocumentRepository documentRepository,
             UniteOrganisationnelleService uoService)
         {
             return new PlanClassementService(noeudRepository, typeDocumentRepository, documentRepository, uoService, mock(AuditLogService.class));
@@ -106,7 +106,7 @@ class PlanClassementIntegrationTest
     @Autowired private UserRepository userRepository;
     @Autowired private RoleRepository roleRepository;
     @Autowired private UniteOrganisationnelleService uoServiceMock;
-    @Autowired private made.archive.repository.DocumentRepository documentRepository;
+    @Autowired private made.archive.document.repository.DocumentRepository documentRepository;
 
     private PlanClassementNoeudRequestDto req(Long uoId, Long parentId, String libelle)
     {
@@ -117,9 +117,9 @@ class PlanClassementIntegrationTest
         return d;
     }
 
-    private User editeur(String email)
+    private User archiviste(String email)
     {
-        Role role = roleRepository.save(new Role(null, Role_Name.EDITOR));
+        Role role = roleRepository.save(new Role(null, Role_Name.ARCHIVISTE));
         User u = new User();
         u.setNom("Nom"); u.setPrenom("Prenom"); u.setEmail(email); u.setPassword("x"); u.setActif(true);
         u.setTelephone("+221" + Math.abs(email.hashCode() % 100000000));
@@ -140,7 +140,7 @@ class PlanClassementIntegrationTest
     {
         TypeDocument t = new TypeDocument();
         t.setNom(nom);
-        t.setRetention(new Retention(null, 5L, 0L, LocalDateTime.now(), made.archive.entite.SortFinal.CONSERVER));
+        t.setRetention(new Retention(null, 5L, 0L, LocalDateTime.now(), made.archive.document.entite.SortFinal.CONSERVER));
         t.setUniteOrganisationnelle(uo);
         t.setUser(createur);
         return typeDocumentRepository.save(t);
@@ -151,9 +151,9 @@ class PlanClassementIntegrationTest
     void lesCodesSontGeneresSelonLaPositionDansLArbre()
     {
         UniteOrganisationnelle uo = uo("UO-Codes");
-        User ed = editeur("codes@test.local");
-        when(uoServiceMock.estEditeurDeUO(anyLong(), any())).thenReturn(true);
-        when(uoServiceMock.getUOEntiteSiEditeur(anyLong(), any())).thenReturn(uo);
+        User ed = archiviste("codes@test.local");
+        when(uoServiceMock.estArchivisteDeUO(anyLong(), any())).thenReturn(true);
+        when(uoServiceMock.getUOEntiteSiArchiviste(anyLong(), any())).thenReturn(uo);
 
         PlanClassementNoeudDto a = service.creer(req(uo.getId(), null, "Enseignement"), ed);
         PlanClassementNoeudDto b = service.creer(req(uo.getId(), null, "Finances"), ed);
@@ -178,9 +178,9 @@ class PlanClassementIntegrationTest
     void lOrdreEstNumeriqueEtUnRangSupprimeEnDernierEstReattribue()
     {
         UniteOrganisationnelle uo = uo("UO-Ordre");
-        User ed = editeur("ordre@test.local");
-        when(uoServiceMock.estEditeurDeUO(anyLong(), any())).thenReturn(true);
-        when(uoServiceMock.getUOEntiteSiEditeur(anyLong(), any())).thenReturn(uo);
+        User ed = archiviste("ordre@test.local");
+        when(uoServiceMock.estArchivisteDeUO(anyLong(), any())).thenReturn(true);
+        when(uoServiceMock.getUOEntiteSiArchiviste(anyLong(), any())).thenReturn(uo);
 
         PlanClassementNoeudDto racine = service.creer(req(uo.getId(), null, "Racine"), ed);
         PlanClassementNoeudDto dernier = null;
@@ -208,9 +208,9 @@ class PlanClassementIntegrationTest
     void suppressionEnCascadeSansDocument_etDetachementDesTypes()
     {
         UniteOrganisationnelle uo = uo("UO-Cascade");
-        User ed = editeur("cascade@test.local");
-        when(uoServiceMock.estEditeurDeUO(anyLong(), any())).thenReturn(true);
-        when(uoServiceMock.getUOEntiteSiEditeur(anyLong(), any())).thenReturn(uo);
+        User ed = archiviste("cascade@test.local");
+        when(uoServiceMock.estArchivisteDeUO(anyLong(), any())).thenReturn(true);
+        when(uoServiceMock.getUOEntiteSiArchiviste(anyLong(), any())).thenReturn(uo);
 
         PlanClassementNoeudDto fin = service.creer(req(uo.getId(), null, "Finances"), ed);
         PlanClassementNoeudDto fact = service.creer(req(uo.getId(), fin.getId(), "Factures"), ed);
@@ -237,9 +237,9 @@ class PlanClassementIntegrationTest
     void desDocumentsClassesVerrouillentL_activiteSesParentsEtSaSuppression()
     {
         UniteOrganisationnelle uo = uo("UO-Verrou");
-        User ed = editeur("verrou@test.local");
-        when(uoServiceMock.estEditeurDeUO(anyLong(), any())).thenReturn(true);
-        when(uoServiceMock.getUOEntiteSiEditeur(anyLong(), any())).thenReturn(uo);
+        User ed = archiviste("verrou@test.local");
+        when(uoServiceMock.estArchivisteDeUO(anyLong(), any())).thenReturn(true);
+        when(uoServiceMock.getUOEntiteSiArchiviste(anyLong(), any())).thenReturn(uo);
 
         PlanClassementNoeudDto fin = service.creer(req(uo.getId(), null, "Finances"), ed);
         PlanClassementNoeudDto fact = service.creer(req(uo.getId(), fin.getId(), "Factures"), ed);
@@ -274,10 +274,10 @@ class PlanClassementIntegrationTest
         service.supprimer(libre.getId(), ed);
     }
 
-    private made.archive.dto.PlanClassementArbreRequestDto.Noeud draft(Long id, String libelle,
-        made.archive.dto.PlanClassementArbreRequestDto.Noeud... enfants)
+    private made.archive.classement.dto.PlanClassementArbreRequestDto.Noeud draft(Long id, String libelle,
+        made.archive.classement.dto.PlanClassementArbreRequestDto.Noeud... enfants)
     {
-        var n = new made.archive.dto.PlanClassementArbreRequestDto.Noeud();
+        var n = new made.archive.classement.dto.PlanClassementArbreRequestDto.Noeud();
         n.setId(id);
         n.setLibelle(libelle);
         n.setChildren(new java.util.ArrayList<>(List.of(enfants)));
@@ -289,11 +289,11 @@ class PlanClassementIntegrationTest
     void creerUneArborescenceEnUnAppel_codesGeneresEtAtomique()
     {
         UniteOrganisationnelle uo = uo("UO-Arbre");
-        User ed = editeur("arbre@test.local");
-        when(uoServiceMock.estEditeurDeUO(anyLong(), any())).thenReturn(true);
-        when(uoServiceMock.getUOEntiteSiEditeur(anyLong(), any())).thenReturn(uo);
+        User ed = archiviste("arbre@test.local");
+        when(uoServiceMock.estArchivisteDeUO(anyLong(), any())).thenReturn(true);
+        when(uoServiceMock.getUOEntiteSiArchiviste(anyLong(), any())).thenReturn(uo);
 
-        var requete = new made.archive.dto.PlanClassementArbreRequestDto();
+        var requete = new made.archive.classement.dto.PlanClassementArbreRequestDto();
         requete.setUoId(uo.getId());
         requete.setNode(draft(null, "Enseignement",
             draft(null, "Examens", draft(null, "Sujets"), draft(null, "Corrigés")),
@@ -307,7 +307,7 @@ class PlanClassementIntegrationTest
             .containsExactly("01.1.1", "01.1.2");
 
         // Sous une activité existante : la racine du brouillon reçoit le rang suivant
-        var sous = new made.archive.dto.PlanClassementArbreRequestDto();
+        var sous = new made.archive.classement.dto.PlanClassementArbreRequestDto();
         sous.setUoId(uo.getId());
         sous.setParentId(racine.getId());
         sous.setNode(draft(null, "Soutenances"));
@@ -315,7 +315,7 @@ class PlanClassementIntegrationTest
 
         // Un libellé vide quelque part dans le brouillon est refusé (en production, la transaction de l'appel
         // annule alors toute l'arborescence : rien n'est créé à moitié)
-        var invalide = new made.archive.dto.PlanClassementArbreRequestDto();
+        var invalide = new made.archive.classement.dto.PlanClassementArbreRequestDto();
         invalide.setUoId(uo.getId());
         invalide.setNode(draft(null, "Finances", draft(null, "  ")));
         assertThatThrownBy(() -> service.creerArborescence(invalide, ed)).isInstanceOf(BusinessException.class);
@@ -326,9 +326,9 @@ class PlanClassementIntegrationTest
     void mettreAJourUneArborescence_renommeAjouteEtRespecteLeVerrou()
     {
         UniteOrganisationnelle uo = uo("UO-MajArbre");
-        User ed = editeur("majarbre@test.local");
-        when(uoServiceMock.estEditeurDeUO(anyLong(), any())).thenReturn(true);
-        when(uoServiceMock.getUOEntiteSiEditeur(anyLong(), any())).thenReturn(uo);
+        User ed = archiviste("majarbre@test.local");
+        when(uoServiceMock.estArchivisteDeUO(anyLong(), any())).thenReturn(true);
+        when(uoServiceMock.getUOEntiteSiArchiviste(anyLong(), any())).thenReturn(uo);
 
         PlanClassementNoeudDto fin = service.creer(req(uo.getId(), null, "Finances"), ed);
         PlanClassementNoeudDto fact = service.creer(req(uo.getId(), fin.getId(), "Factures"), ed);
@@ -367,9 +367,9 @@ class PlanClassementIntegrationTest
     void deplacerRecalculeLeCodeDeLActiviteEtDeSesDescendants()
     {
         UniteOrganisationnelle uo = uo("UO-Deplacement");
-        User ed = editeur("deplacement@test.local");
-        when(uoServiceMock.estEditeurDeUO(anyLong(), any())).thenReturn(true);
-        when(uoServiceMock.getUOEntiteSiEditeur(anyLong(), any())).thenReturn(uo);
+        User ed = archiviste("deplacement@test.local");
+        when(uoServiceMock.estArchivisteDeUO(anyLong(), any())).thenReturn(true);
+        when(uoServiceMock.getUOEntiteSiArchiviste(anyLong(), any())).thenReturn(uo);
 
         PlanClassementNoeudDto a = service.creer(req(uo.getId(), null, "A"), ed);
         service.creer(req(uo.getId(), a.getId(), "A-1"), ed);
@@ -397,9 +397,9 @@ class PlanClassementIntegrationTest
     {
         UniteOrganisationnelle uo1 = uo("UO-A");
         UniteOrganisationnelle uo2 = uo("UO-B");
-        User ed = editeur("ab@test.local");
-        when(uoServiceMock.estEditeurDeUO(anyLong(), any())).thenReturn(true);
-        when(uoServiceMock.getUOEntiteSiEditeur(anyLong(), any())).thenAnswer(i ->
+        User ed = archiviste("ab@test.local");
+        when(uoServiceMock.estArchivisteDeUO(anyLong(), any())).thenReturn(true);
+        when(uoServiceMock.getUOEntiteSiArchiviste(anyLong(), any())).thenAnswer(i ->
             ((Long) i.getArgument(0)).equals(uo1.getId()) ? uo1 : uo2);
 
         PlanClassementNoeudDto autre = service.creer(req(uo2.getId(), null, "Autre UO"), ed);
@@ -409,16 +409,16 @@ class PlanClassementIntegrationTest
             .isInstanceOf(BusinessException.class);
     }
 
-    private made.archive.entite.Document document(UniteOrganisationnelle uo, TypeDocument type, User uploader)
+    private made.archive.document.entite.Document document(UniteOrganisationnelle uo, TypeDocument type, User uploader)
     {
-        made.archive.entite.Document d = new made.archive.entite.Document();
+        made.archive.document.entite.Document d = new made.archive.document.entite.Document();
         d.setTitre("doc-" + UUID.randomUUID());
-        d.setAccess(made.archive.entite.TypeAccess.PUBLIC);
+        d.setAccess(made.archive.document.entite.TypeAccess.PUBLIC);
         d.setOriginalSha256(UUID.randomUUID().toString().replace("-", "").repeat(2).substring(0, 64));
         d.setPdfaSha256(UUID.randomUUID().toString().replace("-", "").repeat(2).substring(0, 64));
         d.setStorageKey("pdfa/" + UUID.randomUUID() + ".pdf");
-        d.setStatus(made.archive.entite.DocumentStatus.ACTIVE);
-        d.setIntegrityLevel(made.archive.entite.IntegrityLevel.STANDARD);
+        d.setStatus(made.archive.document.entite.DocumentStatus.ACTIVE);
+        d.setIntegrityLevel(made.archive.integrite.entite.IntegrityLevel.STANDARD);
         d.setUniteOrganisationnelle(uo);
         d.setTypeDocument(type);
         d.setUploadedBy(uploader);
@@ -434,9 +434,9 @@ class PlanClassementIntegrationTest
     void leFiltreEtLExportUtilisentLActiviteEffective()
     {
         UniteOrganisationnelle uo = uo("UO-Effective");
-        User ed = editeur("effective@test.local");
-        when(uoServiceMock.estEditeurDeUO(anyLong(), any())).thenReturn(true);
-        when(uoServiceMock.getUOEntiteSiEditeur(anyLong(), any())).thenReturn(uo);
+        User ed = archiviste("effective@test.local");
+        when(uoServiceMock.estArchivisteDeUO(anyLong(), any())).thenReturn(true);
+        when(uoServiceMock.getUOEntiteSiArchiviste(anyLong(), any())).thenReturn(uo);
 
         PlanClassementNoeudDto fin = service.creer(req(uo.getId(), null, "Finances"), ed);
         PlanClassementNoeudDto fact = service.creer(req(uo.getId(), fin.getId(), "Factures"), ed);
@@ -446,18 +446,18 @@ class PlanClassementIntegrationTest
         TypeDocument type = type(uo, ed, "Facture");
         service.rattacherType(type.getId(), fact.getId(), ed);          // activité par défaut : 03.2
 
-        made.archive.entite.Document suitLeType = documentRepository.save(document(uo, type, ed));
-        made.archive.entite.Document exception = document(uo, type, ed);
+        made.archive.document.entite.Document suitLeType = documentRepository.save(document(uo, type, ed));
+        made.archive.document.entite.Document exception = document(uo, type, ed);
         exception.setPlanClassementNoeud(noeudRepository.findById(achats.getId()).orElseThrow());
         exception = documentRepository.save(exception);
         TypeDocument typeSansActivite = type(uo, ed, "Note");
-        made.archive.entite.Document nonClasse = documentRepository.save(document(uo, typeSansActivite, ed));
+        made.archive.document.entite.Document nonClasse = documentRepository.save(document(uo, typeSansActivite, ed));
 
         java.util.function.Function<PlanClassementNoeudDto, List<UUID>> filtre = noeud ->
             documentRepository.findAll((root, q, cb) ->
-                made.archive.service.document.DocumentAccessService.predicatActivite(root, cb,
+                made.archive.document.service.DocumentAccessService.predicatActivite(root, cb,
                     service.idsAvecDescendants(noeud.getId())))
-                .stream().map(made.archive.entite.Document::getId).toList();
+                .stream().map(made.archive.document.entite.Document::getId).toList();
 
         assertThat(filtre.apply(fact)).containsExactly(suitLeType.getId());          // 03.2 : celui qui suit son type
         assertThat(filtre.apply(achats)).containsExactly(exception.getId());         // 03.4 : l'exception

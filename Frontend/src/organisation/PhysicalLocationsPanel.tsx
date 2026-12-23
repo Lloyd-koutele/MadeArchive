@@ -32,15 +32,15 @@ interface PhysicalLocationsPanelProps {
     /** null = pas d'UO sélectionnée (vue globale admin) — l'arbre est par UO, pas d'affichage possible. */
     uoId: number | null;
     /**
-     * "gestion" (EDITOR, voir EditorDasboard) : TOUTES les actions — créer,
+     * "gestion" (ARCHIVISTE, voir ArchivisteDasboard) : TOUTES les actions — créer,
      * modifier, convertir, activer/désactiver, supprimer, déplacer
-     * (glisser-déposer). Entièrement piloté par l'éditeur depuis le 09/2026,
+     * (glisser-déposer). Entièrement piloté par l'archiviste depuis le 09/2026,
      * même modèle que les Dossiers.
      * "lecture" (défaut, ADMIN/ADMIN_UO) : consultation seule de l'arbre,
      * AUCUNE action — ADMIN/ADMIN_UO n'ont plus aucun droit d'écriture sur
      * les emplacements physiques.
      * Reflète exactement ce que le backend autorise pour ce rôle (voir
-     * PhysicalLocationEditorController/PhysicalLocationLectureController) ;
+     * PhysicalLocationArchivisteController/PhysicalLocationLectureController) ;
      * une action non permise n'est même pas affichée, plutôt que montrée pour
      * échouer en 403 au clic.
      */
@@ -429,7 +429,7 @@ function PhysicalLocationsPanel({ uoId, mode = 'lecture' }: PhysicalLocationsPan
 
     return (
         <div className="pl-panel">
-            {/* Écriture réservée à EDITOR (mode="gestion") — ADMIN/ADMIN_UO n'ont
+            {/* Écriture réservée à ARCHIVISTE (mode="gestion") — ADMIN/ADMIN_UO n'ont
                 plus aucun droit d'écriture (retiré le 09/2026, voir
                 PhysicalLocationService côté backend), consultation uniquement. */}
             {estGestionnaire && (
@@ -656,7 +656,7 @@ function PlNode({
 }: {
     node: PhysicalLocationNodeDto;
     depth: number;
-    /** true (EDITOR) : toutes les actions — créer/modifier/convertir/activer-désactiver/
+    /** true (ARCHIVISTE) : toutes les actions — créer/modifier/convertir/activer-désactiver/
      *  supprimer/déplacer. false (ADMIN/ADMIN_UO) : aucune, lecture seule — voir Javadoc
      *  de PhysicalLocationsPanelProps.mode. */
     estGestionnaire: boolean;

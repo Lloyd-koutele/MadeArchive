@@ -1,7 +1,7 @@
 // document/TypedocumentList.tsx
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { getTypeDocumentsByUOEditor, deleteTypeDocument, deleteTypeDocumentList } from '../services/document/TypedocumentService';
+import { getTypeDocumentsByUOArchiviste, deleteTypeDocument, deleteTypeDocumentList } from '../services/document/TypedocumentService';
 import type { TypeDocumentDto } from '../services/document/TypedocumentService';
 import TypeDocumentDetail from './Typedocumentdetail';
 import UpdateTypeDocument from './Updatetypedocument';
@@ -15,13 +15,13 @@ import '../Style/document/Typedocument.css';
 // .dossier-context-menu(-overlay) — même menu contextuel (clic droit) que
 // organisation/DossiersPanel.tsx, réutilisé tel quel plutôt que dupliqué
 // (voir contextMenuJsx plus bas).
-import '../Style/Editor/Editor.css';
+import '../Style/Archiviste/Archiviste.css';
 
 interface TypeDocumentListProps {
     refreshTrigger?: number;
-    /** Toujours la propre UO de l'éditeur — ce composant est désormais
-     *  exclusivement utilisé dans l'espace éditeur (gestion des types de
-     *  documents réservée aux EDITOR, voir DocumentController backend). */
+    /** Toujours la propre UO de l'archiviste — ce composant est désormais
+     *  exclusivement utilisé dans l'espace archiviste (gestion des types de
+     *  documents réservée aux ARCHIVISTE, voir DocumentController backend). */
     uoId: number;
 }
 
@@ -44,7 +44,7 @@ function TypeDocumentList({ refreshTrigger, uoId }: TypeDocumentListProps) {
     const [isLoading, setIsLoading] = useState(true);
     const [contextMenu, setContextMenu] = useState<PositionMenu | null>(null);
 
-    // Vue liste (tableau) / grille (cartes) — même bascule que côté éditeur
+    // Vue liste (tableau) / grille (cartes) — même bascule que côté archiviste
     // pour les documents (voir document/DocumentsAccessible.tsx), adaptée ici
     // pour des types de document (pas d'aperçu PDF, juste les métadonnées).
     const [viewMode, setViewMode] = useState<ViewMode>('list');
@@ -85,7 +85,7 @@ function TypeDocumentList({ refreshTrigger, uoId }: TypeDocumentListProps) {
         setIsLoading(true);
         setSelectedIds(new Set());
         try {
-            const data = await getTypeDocumentsByUOEditor(uoId);
+            const data = await getTypeDocumentsByUOArchiviste(uoId);
             setTypeDocuments(data);
         } catch (err: any) {
             notify.error(err.message || "Erreur lors du chargement");
@@ -304,7 +304,7 @@ function TypeDocumentList({ refreshTrigger, uoId }: TypeDocumentListProps) {
     // handleContextMenuCard/handleContextMenuSupprimer. Overlay plein écran
     // transparent pour fermer au clic/clic-droit ailleurs, comme un menu
     // contextuel natif. Classes réutilisées telles quelles depuis
-    // DossiersPanel (voir import Editor.css plus haut).
+    // DossiersPanel (voir import Archiviste.css plus haut).
     // Rendu dans document.body (portail) : .main-content porte un transform (AdminDashboard.css) qui devient le repère des
     // éléments position:fixed ; sans portail, top/left (coordonnées de la fenêtre) seraient décalés de la largeur de la sidebar.
     const contextMenuJsx = contextMenu && createPortal(
@@ -422,7 +422,7 @@ function TypeDocumentList({ refreshTrigger, uoId }: TypeDocumentListProps) {
                                     <div className="td-folder-doc-line" />
                                 </div>
                                 {/* Pas de pastille de compteur ici (contrairement
-                                    au dossier éditeur, "Mes documents") : elle y
+                                    au dossier archiviste, "Mes documents") : elle y
                                     représente un nombre de documents, alors qu'ici
                                     ça aurait été le nombre de champs de
                                     métadonnées — même position visuelle, sens

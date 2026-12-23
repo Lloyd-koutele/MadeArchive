@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { getCandidatsGroupe } from '../services/document/DocumentService';
 import type { UserDto } from '../services/document/DocumentService';
-import '../Style/Editor/Editor.css';
+import '../Style/Archiviste/Archiviste.css';
 
 interface ChangerAccesPanelProps {
     accesActuel: 'PUBLIC' | 'PRIVE';
@@ -17,7 +17,7 @@ interface ChangerAccesPanelProps {
 
 /**
  * Bascule PUBLIC ↔ PRIVÉ après coup — partagé entre documents
- * (document/DocumentsAccessible.tsx, Editor/MesDocumentsEditor.tsx) et
+ * (document/DocumentsAccessible.tsx, Archiviste/MesDocumentsArchiviste.tsx) et
  * dossiers (organisation/DossiersPanel.tsx), pour ne pas dupliquer trois fois
  * le sélecteur de membres.
  *

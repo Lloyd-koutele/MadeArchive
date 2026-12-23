@@ -5,7 +5,7 @@ interface DossierAttachSectionProps {
 }
 
 /**
- * Dossier d'un document (partagé entre MesDocumentsEditor.tsx et DocumentsAccessible.tsx) : toujours affiché, y
+ * Dossier d'un document (partagé entre MesDocumentsArchiviste.tsx et DocumentsAccessible.tsx) : toujours affiché, y
  * compris « Aucun dossier ». Le changement de dossier se fait depuis « Reclasser » (Changer de dossier, voir
  * ReclasserSection) — un seul point d'action.
  */

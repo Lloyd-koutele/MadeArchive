@@ -62,7 +62,7 @@ export interface DossierDetailDto {
     typesAttendus: TypeAttenduDto[];
     /** "PUBLIC" ou "PRIVE". */
     access: string;
-    /** true si l'utilisateur connecté est éditeur de l'UO du dossier — peut ajouter/retirer des types attendus. */
+    /** true si l'utilisateur connecté est archiviste de l'UO du dossier — peut ajouter/retirer des types attendus. */
     peutGererTypes: boolean;
     /** true si l'utilisateur connecté est le CRÉATEUR du dossier — seul habilité à le supprimer et à gérer ses droits d'accès. */
     peutGererAcces: boolean;
@@ -78,11 +78,11 @@ export interface DossierDetailDto {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * POST /api/editor/dossiers
+ * POST /api/archiviste/dossiers
  */
 export const creerDossier = async (dto: CreerDossierDto): Promise<DossierDto> => {
     try {
-        const response = await api.post('/editor/dossiers', dto);
+        const response = await api.post('/archiviste/dossiers', dto);
         return response.data;
     } catch (error: any) {
         throw new Error(
@@ -92,7 +92,7 @@ export const creerDossier = async (dto: CreerDossierDto): Promise<DossierDto> =>
 };
 
 /**
- * PUT /api/editor/dossiers/{id} — nom uniquement, jamais les
+ * PUT /api/archiviste/dossiers/{id} — nom uniquement, jamais les
  * types attendus (voir ajouterTypesAttendus/retirerTypeAttendu) ni l'accès
  * (voir modifierAccesDossier ci-dessous).
  */
@@ -101,7 +101,7 @@ export const modifierDossier = async (
     dto: { nom: string }
 ): Promise<DossierDto> => {
     try {
-        const response = await api.put(`/editor/dossiers/${id}`, dto);
+        const response = await api.put(`/archiviste/dossiers/${id}`, dto);
         return response.data;
     } catch (error: any) {
         throw new Error(
@@ -111,20 +111,20 @@ export const modifierDossier = async (
 };
 
 /**
- * PUT /api/editor/dossiers/{id}/acces — bascule PUBLIC ↔ PRIVÉ après coup.
- * Réservé à un éditeur de la propre UO du dossier s'il est actuellement
+ * PUT /api/archiviste/dossiers/{id}/acces — bascule PUBLIC ↔ PRIVÉ après coup.
+ * Réservé à un archiviste de la propre UO du dossier s'il est actuellement
  * PUBLIC, ou membre de son groupe d'accès s'il est déjà PRIVÉ (voir
  * DossierService.modifierAcces côté serveur). Fait suivre le changement aux
  * documents du dossier qui partagent son groupe — jamais ceux ayant leur
  * propre confidentialité indépendante. groupeMembresIds n'a d'effet que si
  * access passe à 'PRIVE' (membres initiaux du nouveau groupe, en plus de
- * l'éditeur qui fait la demande).
+ * l'archiviste qui fait la demande).
  */
 export const modifierAccesDossier = async (
     id: number, access: 'PUBLIC' | 'PRIVE', groupeMembresIds?: string[]
 ): Promise<DossierDto> => {
     try {
-        const response = await api.put(`/editor/dossiers/${id}/acces`, { access, groupeMembresIds });
+        const response = await api.put(`/archiviste/dossiers/${id}/acces`, { access, groupeMembresIds });
         return response.data;
     } catch (error: any) {
         throw new Error(
@@ -134,15 +134,15 @@ export const modifierAccesDossier = async (
 };
 
 /**
- * PUT /api/editor/dossiers/{id}/acces/cascader-public — cascade OPTIONNELLE
+ * PUT /api/archiviste/dossiers/{id}/acces/cascader-public — cascade OPTIONNELLE
  * du passage PUBLIC vers toute la descendance, JAMAIS automatique (voir
- * modifierAccesDossier) : à appeler séparément, seulement si l'éditeur
+ * modifierAccesDossier) : à appeler séparément, seulement si l'archiviste
  * confirme dans le modal d'alerte affiché juste après avoir rendu ce dossier
  * public. Refusé si ce dossier n'est pas déjà public lui-même.
  */
 export const cascaderAccesPublicVersDescendants = async (id: number): Promise<DossierDto> => {
     try {
-        const response = await api.put(`/editor/dossiers/${id}/acces/cascader-public`);
+        const response = await api.put(`/archiviste/dossiers/${id}/acces/cascader-public`);
         return response.data;
     } catch (error: any) {
         throw new Error(
@@ -153,7 +153,7 @@ export const cascaderAccesPublicVersDescendants = async (id: number): Promise<Do
 
 /**
  * GET /api/user/dossiers/uo/{uoId} — lecture seule, ouverte à tout utilisateur
- * authentifié (ROLE_USER), pas seulement EDITOR/ADMIN_UO/ADMIN. parentId
+ * authentifié (ROLE_USER), pas seulement ARCHIVISTE/ADMIN_UO/ADMIN. parentId
  * absent/null = dossiers racine de l'UO ; sinon les enfants DIRECTS de ce
  * dossier (voir DossierService.getDossiersDeUO côté serveur).
  */
@@ -210,11 +210,11 @@ export const getDossierDetail = async (id: number): Promise<DossierDetailDto> =>
 };
 
 /**
- * POST /api/editor/dossiers/{id}/types — additif.
+ * POST /api/archiviste/dossiers/{id}/types — additif.
  */
 export const ajouterTypesAttendus = async (id: number, typeDocumentIds: number[]): Promise<DossierDto> => {
     try {
-        const response = await api.post(`/editor/dossiers/${id}/types`, typeDocumentIds);
+        const response = await api.post(`/archiviste/dossiers/${id}/types`, typeDocumentIds);
         return response.data;
     } catch (error: any) {
         throw new Error(
@@ -224,12 +224,12 @@ export const ajouterTypesAttendus = async (id: number, typeDocumentIds: number[]
 };
 
 /**
- * DELETE /api/editor/dossiers/{id}/types/{typeId} — refusé si des documents de
- * ce type existent déjà dans ce dossier précis. Réservé aux éditeurs de l'UO.
+ * DELETE /api/archiviste/dossiers/{id}/types/{typeId} — refusé si des documents de
+ * ce type existent déjà dans ce dossier précis. Réservé aux archivistes de l'UO.
  */
 export const retirerTypeAttendu = async (id: number, typeId: number): Promise<DossierDto> => {
     try {
-        const response = await api.delete(`/editor/dossiers/${id}/types/${typeId}`);
+        const response = await api.delete(`/archiviste/dossiers/${id}/types/${typeId}`);
         return response.data;
     } catch (error: any) {
         throw new Error(
@@ -239,11 +239,11 @@ export const retirerTypeAttendu = async (id: number, typeId: number): Promise<Do
 };
 
 /**
- * DELETE /api/editor/dossiers/{id} — uniquement si vide, réservé au créateur du dossier.
+ * DELETE /api/archiviste/dossiers/{id} — uniquement si vide, réservé au créateur du dossier.
  */
 export const supprimerDossier = async (id: number): Promise<void> => {
     try {
-        await api.delete(`/editor/dossiers/${id}`);
+        await api.delete(`/archiviste/dossiers/${id}`);
     } catch (error: any) {
         throw new Error(
             error.response?.data?.message ?? error.message ?? 'Erreur suppression du dossier'
@@ -268,7 +268,7 @@ export const previsualiserDeplacement = async (
     id: number, nouveauParentId?: number | null
 ): Promise<DossierDeplacementPreviewDto> => {
     try {
-        const response = await api.get(`/editor/dossiers/${id}/deplacer/previsualiser`, {
+        const response = await api.get(`/archiviste/dossiers/${id}/deplacer/previsualiser`, {
             params: nouveauParentId != null ? { nouveauParentId } : {},
         });
         return response.data;
@@ -280,7 +280,7 @@ export const previsualiserDeplacement = async (
 };
 
 /**
- * PUT /api/editor/dossiers/{id}/deplacer — glisser-déposer, voir
+ * PUT /api/archiviste/dossiers/{id}/deplacer — glisser-déposer, voir
  * DossierService.deplacerDossier côté serveur. nouveauParentId absent/null =
  * déplace vers la racine de l'UO.
  */
@@ -288,7 +288,7 @@ export const deplacerDossier = async (
     id: number, nouveauParentId: number | null
 ): Promise<DossierDto> => {
     try {
-        const response = await api.put(`/editor/dossiers/${id}/deplacer`, { nouveauParentId });
+        const response = await api.put(`/archiviste/dossiers/${id}/deplacer`, { nouveauParentId });
         return response.data;
     } catch (error: any) {
         throw new Error(

@@ -2,7 +2,7 @@
  * Position d'un menu contextuel (clic droit / Ctrl+clic) ancré à l'ÉLÉMENT cliqué — comme le menu d'un bouton "...",
  * jamais au point exact du curseur ni au centre de l'écran : bord droit du menu aligné sur le bord droit de l'élément,
  * juste en dessous (ou juste au-dessus s'il n'y a pas la place). Voir aussi le bouton fantôme ci-dessous. Le menu doit porter la classe
- * `dossier-context-menu-anchored` (translateX(-100%), voir Editor.css) et poser ces valeurs en `position: fixed`.
+ * `dossier-context-menu-anchored` (translateX(-100%), voir Archiviste.css) et poser ces valeurs en `position: fixed`.
  */
 export interface PositionMenu {
     top?: number;
