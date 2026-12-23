@@ -18,7 +18,9 @@ import made.archive.document.dto.TypeDocumentDto;
 import made.archive.audit.entite.AuditAction;
 import made.archive.audit.entite.AuditCible;
 import made.archive.document.entite.Document;
+import made.archive.document.entite.ExigenceSignature;
 import made.archive.document.entite.MetaData;
+import made.archive.document.entite.ModeSignature;
 import made.archive.document.entite.Retention;
 import made.archive.document.entite.SortFinal;
 import made.archive.utilisateur.entite.Role_Name;
@@ -127,7 +129,8 @@ public class TypeDocumentService
     {
         try
         {
-            return typeDocumentRepository.existsByDocumentsNotEmptyAndId(id);
+            return typeDocumentRepository.existsByDocumentsNotEmptyAndId(id)
+                || typeDocumentRepository.existeDemandeDeSignatureOuverte(id);
         }
         catch(Exception e)
         {
@@ -439,6 +442,7 @@ public class TypeDocumentService
             typeDocument.setUser(currentUser);
             typeDocument.setRetention(retention);
             typeDocument.setUniteOrganisationnelle(uo);
+            appliquerSignature(typeDocument, dto);
     
             List<MetaData> metaDataList = new ArrayList<>();
             int ordreChamp = 0;
@@ -759,6 +763,77 @@ public class TypeDocumentService
             true);
 
         return typeDocumentMapper.toDto(typeDocument);
+    }
+
+    /**
+     * Signature attendue du responsable d'unité pour ce type. Comme le sort final, hors du verrou hasLinkedDocuments : le
+     * réglage ne vaut que pour les prochains dépôts, un document déjà archivé ne redevient jamais masqué.
+     */
+    @Transactional
+    public TypeDocumentDto modifierSignature(Long id, TypeDocumentDto demande, User currentUser)
+    {
+        TypeDocument typeDocument = typeDocumentRepository.findById(id)
+            .orElseThrow(() -> new BusinessException("Type de document non trouvé avec l'ID: " + id));
+        if (!uniteOrganisationnelleService.estArchivisteDeUO(
+                typeDocument.getUniteOrganisationnelle().getId(), currentUser))
+        {
+            throw new AccessDeniedException("Vous n'avez pas l'autorisation de modifier ce type de document");
+        }
+        refuserSiSysteme(typeDocument);
+        String avant = typeDocument.getSignatureExigence() + " / " + typeDocument.getSignatureMode();
+        appliquerSignature(typeDocument, demande);
+        typeDocumentRepository.save(typeDocument);
+
+        auditLogService.log(currentUser, AuditAction.TYPE_DOCUMENT_SIGNATURE_MODIFIEE, AuditCible.TYPE_DOCUMENT,
+            id.toString(), typeDocument.getUniteOrganisationnelle().getId(),
+            "Signature du type \"" + typeDocument.getNom() + "\" : " + avant + " → "
+                + typeDocument.getSignatureExigence() + " / " + typeDocument.getSignatureMode(), true);
+        return typeDocumentMapper.toDto(typeDocument);
+    }
+
+    /** Champs absents = inchangés (un ancien client qui les ignore ne remet rien à zéro). */
+    private static void appliquerSignature(TypeDocument type, TypeDocumentDto dto)
+    {
+        try
+        {
+            if (dto.getSignatureExigence() != null)
+            {
+                type.setSignatureExigence(ExigenceSignature.valueOf(dto.getSignatureExigence()));
+            }
+            if (dto.getSignatureMode() != null)
+            {
+                type.setSignatureMode(ModeSignature.valueOf(dto.getSignatureMode()));
+            }
+        }
+        catch (IllegalArgumentException e)
+        {
+            throw new BusinessException("Réglage de signature invalide");
+        }
+        if (dto.getSignatureLotAutorise() != null)
+        {
+            type.setSignatureLotAutorise(dto.getSignatureLotAutorise());
+        }
+        if (dto.getSignatureX() == null && dto.getSignatureY() == null
+            && dto.getSignatureLargeur() == null && dto.getSignatureHauteur() == null)
+        {
+            return;
+        }
+        for (Double v : new Double[] { dto.getSignatureX(), dto.getSignatureY(), dto.getSignatureLargeur(), dto.getSignatureHauteur() })
+        {
+            if (v == null || v.isNaN() || v < 0 || v > 1)
+            {
+                throw new BusinessException("Emplacement de signature invalide");
+            }
+        }
+        if (dto.getSignatureX() + dto.getSignatureLargeur() > 1.0001 || dto.getSignatureY() + dto.getSignatureHauteur() > 1.0001)
+        {
+            throw new BusinessException("L'emplacement de signature sort de la page");
+        }
+        type.setSignaturePage(dto.getSignaturePage() == null ? 0 : Math.max(0, dto.getSignaturePage()));
+        type.setSignatureX(dto.getSignatureX());
+        type.setSignatureY(dto.getSignatureY());
+        type.setSignatureLargeur(dto.getSignatureLargeur());
+        type.setSignatureHauteur(dto.getSignatureHauteur());
     }
 
     private Long validerDelaiGrace(Long jours)

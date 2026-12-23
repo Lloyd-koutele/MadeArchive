@@ -297,6 +297,11 @@ public class Document
     @Column(name = "elimine_par")
     private UUID eliminePar;
 
+    /** Signature du responsable d'unité (affichage seulement — la preuve est dans le PDF, voir SignaturePdfService). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "etat_signature", length = 20)
+    private EtatSignature etatSignature;
+
     /** Procès-verbal d'élimination (autre Document, archivé dans MadeArchive) qui mentionne cette
      *  élimination — null tant qu'il n'est pas généré (réessayé chaque nuit). */
     @Column(name = "proces_verbal_id")

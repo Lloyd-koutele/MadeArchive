@@ -13,6 +13,11 @@ import made.archive.document.entite.TypeDocument;
 
 public interface TypeDocumentRepository extends JpaRepository<TypeDocument, Long>
 {
+    /** Dépôts de ce type en attente de signature : ils ne sont pas encore dans "documents" mais bloquent sa suppression. */
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM demandes_signature d WHERE d.type_document_id = :typeId "
+        + "AND d.statut IN ('EN_ATTENTE','EN_COURS','A_CORRIGER'))", nativeQuery = true)
+    boolean existeDemandeDeSignatureOuverte(@Param("typeId") Long typeId);
+
     Optional<TypeDocument> findByNom(String nom);
 
     @Query("SELECT t FROM TypeDocument t WHERE t.user.id = :userId")

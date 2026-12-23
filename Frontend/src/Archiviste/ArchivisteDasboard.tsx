@@ -4,9 +4,12 @@ import Sidebar from '../Page/Sidebar';
 import Profile from '../Page/Profil';
 import Modal from '../Page/Modal';
 import ImportDocuments from '../document/ImportDocuments';
+import { messageDepotReussi } from '../services/document/DocumentService';
 import type { BulkUploadReportDto } from '../services/document/DocumentService';
 import MesDocumentsArchiviste from './MesDocumentsArchiviste';
 import DocumentsAccessibles from '../document/DocumentsAccessible';
+import DepotsSignature from '../signature/DepotsSignature';
+import { rafraichirCompteurs, useCompteursSignature } from '../services/signature/SignatureService';
 import Corbeille from '../document/Corbeille';
 import DossiersPanel from '../organisation/DossiersPanel';
 import PhysicalLocationsPanel from '../organisation/PhysicalLocationsPanel';
@@ -29,14 +32,15 @@ type ArchivisteView = 'documents' | 'profile';
 // documents" : gestion (créer/lire/modifier/supprimer) désormais réservée
 // aux ARCHIVISTE de leur propre UO — retirée des dashboards ADMIN/ADMIN_UO (voir
 // DocumentController /api/archiviste, backend).
-type DocumentsTab = 'accessibles' | 'mesDocuments' | 'dossiers' | 'typesDocuments' | 'planClassement' | 'emplacements' | 'corbeille';
+type DocumentsTab = 'accessibles' | 'mesDocuments' | 'dossiers' | 'typesDocuments' | 'planClassement' | 'emplacements' | 'signatures' | 'corbeille';
 
 const VUES_ARCHIVISTE: readonly ArchivisteView[] = ['documents', 'profile'];
-const ONGLETS_DOCUMENTS: readonly DocumentsTab[] = ['accessibles', 'mesDocuments', 'dossiers', 'typesDocuments', 'planClassement', 'emplacements', 'corbeille'];
+const ONGLETS_DOCUMENTS: readonly DocumentsTab[] = ['accessibles', 'mesDocuments', 'dossiers', 'typesDocuments', 'planClassement', 'emplacements', 'signatures', 'corbeille'];
 
 function ArchivisteDashboard() {
     const userInfo = getCurrentUserInfo();
     const notify = useNotify();
+    const compteurs = useCompteursSignature();
 
     // Vue et onglet dans l'adresse (?vue=…&onglet=…) : un rafraîchissement ou un détour par un autre onglet ramène au même endroit.
     const [currentView, setCurrentView] = useParamUrl<ArchivisteView>('vue', 'documents', VUES_ARCHIVISTE);
@@ -70,6 +74,11 @@ function ArchivisteDashboard() {
     // null = pas de pré-sélection, undefined = consommé
     const [preselectedTypeId, setPreselectedTypeId] = useState<number | null>(null);
 
+    // Barre d'onglets plus large que l'écran : l'onglet ouvert depuis un message ou une notification doit rester visible.
+    useEffect(() => {
+        document.querySelector('.uo-tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }, [documentsTab]);
+
     useEffect(() => {
         getMyUO().then(uo => { setUoNom(uo.nom); setUoId(uo.id); }).catch(() => {});
     }, []);
@@ -86,14 +95,11 @@ function ArchivisteDashboard() {
     const handleUploadSuccess = (report: BulkUploadReportDto) => {
         setIsUploadModalOpen(false);
         setRefreshDocs(r => r + 1);
+        void rafraichirCompteurs();
 
         if (report.failed === 0)
         {
-            notify.success(
-                report.success > 1
-                    ? `${report.success} documents uploadés avec succès`
-                    : "Document uploadé avec succès"
-            );
+            notify.success(messageDepotReussi(report));
         }
         else if (report.success === 0)
         {
@@ -206,6 +212,17 @@ function ArchivisteDashboard() {
                                 >
                                     Emplacements physiques
                                 </button>
+                                {(documentsTab === 'signatures' || (compteurs && compteurs.enAttente + compteurs.aCorriger > 0)) && (
+                                    <button
+                                        className={`uo-tab ${documentsTab === 'signatures' ? 'active' : ''}`}
+                                        onClick={() => setDocumentsTab('signatures')}
+                                    >
+                                        En attente de signature
+                                        {compteurs && compteurs.aCorriger > 0 && (
+                                            <span className="sig-pastille" title="Refusés, à corriger">{compteurs.aCorriger}</span>
+                                        )}
+                                    </button>
+                                )}
                                 <button
                                     className={`uo-tab ${documentsTab === 'corbeille' ? 'active' : ''}`}
                                     onClick={() => setDocumentsTab('corbeille')}
@@ -251,6 +268,7 @@ function ArchivisteDashboard() {
                             {documentsTab === 'emplacements' && (
                                 <PhysicalLocationsPanel uoId={uoId} mode="gestion" />
                             )}
+                            {documentsTab === 'signatures' && <DepotsSignature />}
                             {documentsTab === 'corbeille' && (
                                 <Corbeille />
                             )}

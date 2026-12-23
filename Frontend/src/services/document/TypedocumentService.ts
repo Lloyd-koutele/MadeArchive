@@ -1,5 +1,6 @@
 // services/document/TypedocumentService.ts
 import api from "../api";
+import type { ExigenceSignature, ModeSignature } from "../signature/SignatureService";
 
 export interface MetaDataDto {
     id?: number;
@@ -33,7 +34,29 @@ export interface TypeDocumentDto {
     planClassementNoeudId?: number | null;
     /** Chemin lisible, ex. "03 Finances › 03.2 Factures". */
     activite?: string | null;
+    /** Signature attendue du responsable d'unité ; se modifie via modifierSignatureTypeDocument. */
+    signatureExigence?: ExigenceSignature;
+    signatureMode?: ModeSignature;
+    signatureLotAutorise?: boolean;
+    /** Emplacement proposé, en proportion de la page ; page 0 = dernière. Absent = en bas à droite. */
+    signaturePage?: number | null;
+    signatureX?: number | null;
+    signatureY?: number | null;
+    signatureLargeur?: number | null;
+    signatureHauteur?: number | null;
 }
+
+/** PUT /api/archiviste/types-documents/{id}/signature — possible même avec des documents : ne vaut que pour les prochains dépôts. */
+export const modifierSignatureTypeDocument = async (id: number, reglage: Partial<TypeDocumentDto>): Promise<TypeDocumentDto> => {
+    try {
+        const response = await api.put(`/archiviste/types-documents/${id}/signature`, reglage);
+        return response.data;
+    } catch (error: any) {
+        throw error.response?.data?.message
+            ? new Error(error.response.data.message)
+            : error;
+    }
+};
 
 /**
  * PUT /api/archiviste/types-documents/{id}/reset-regex

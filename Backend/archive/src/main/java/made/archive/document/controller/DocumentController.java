@@ -255,6 +255,25 @@ public class DocumentController
     }
 
     /**
+     * PUT /api/archiviste/types-documents/{id}/signature — signature attendue du responsable d'unité (aucune, facultative,
+     * obligatoire), mode et emplacement proposé. Modifiable même avec des documents : voir TypeDocumentService.modifierSignature.
+     */
+    @Secured("ROLE_ARCHIVISTE")
+    @PutMapping("/types-documents/{id}/signature")
+    public ResponseEntity<?> modifierSignature(@PathVariable Long id, @RequestBody TypeDocumentDto reglage,
+                                                @AuthenticationPrincipal UserDetailsImpl currentUser)
+    {
+        try
+        {
+            return ResponseEntity.ok(typeDocumentService.modifierSignature(id, reglage, currentUser.getUser()));
+        }
+        catch (BusinessException | AccessDeniedException e)
+        {
+            return ResponseEntity.badRequest().body(buildError(e.getMessage()));
+        }
+    }
+
+    /**
      * Corrige manuellement les regex d'extraction d'un type — pour quand une
      * regex générée automatiquement se trompe systématiquement, sans avoir à
      * réinitialiser (et donc attendre un nouveau document) via reset-regex.

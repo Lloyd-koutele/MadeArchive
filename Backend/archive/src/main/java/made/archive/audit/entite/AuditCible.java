@@ -11,5 +11,7 @@ public enum AuditCible
     TYPE_DOCUMENT,
     DOSSIER,
     PHYSICAL_LOCATION,
-    PLAN_CLASSEMENT
+    PLAN_CLASSEMENT,
+    /** Demande de signature : le document n'est pas encore archivé tant qu'elle est obligatoire et ouverte. */
+    DEMANDE_SIGNATURE
 }

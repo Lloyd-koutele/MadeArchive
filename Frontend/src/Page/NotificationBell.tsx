@@ -21,6 +21,11 @@ const TYPE_ICONS: Record<string, string> = {
     GROUPE_MEMBRE_AJOUTE:       'fa-solid fa-user-plus notif-icon-ajoute',
     GROUPE_MEMBRE_RETIRE:       'fa-solid fa-user-minus notif-icon-corrompu',
     DOCUMENT_MIS_EN_CORBEILLE:  'fa-solid fa-trash-can notif-icon-corrompu',
+    SIGNATURE_A_FAIRE:          'fa-solid fa-signature notif-icon-dossier',
+    SIGNATURE_EFFECTUEE:        'fa-solid fa-signature notif-icon-ajoute',
+    SIGNATURE_REFUSEE:          'fa-solid fa-file-circle-xmark notif-icon-corrompu',
+    SIGNATURE_RELANCE:          'fa-solid fa-clock notif-icon-corrompu',
+    SUPPLEANCE_SIGNATURE:       'fa-solid fa-user-clock notif-icon-dossier',
 };
 
 const POLL_INTERVAL_MS = 60_000;

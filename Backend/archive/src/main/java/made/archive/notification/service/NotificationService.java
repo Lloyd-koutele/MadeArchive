@@ -71,6 +71,18 @@ public class NotificationService
         log.info("[Notification] {} destinataire(s) notifié(s) — type {}", notifications.size(), type);
     }
 
+    /**
+     * Comme {@link #notifier}, sauf pour ceux qui ont déjà une notification non lue de ce type : un dépôt de 300 documents
+     * à signer ne doit pas en produire 300.
+     */
+    @Transactional
+    public void notifierSiRienEnAttente(Collection<User> destinataires, NotificationType type, String message)
+    {
+        notifier(destinataires.stream()
+            .filter(u -> !notificationRepository.existsByUserIdAndTypeAndIsReadFalse(u.getId(), type))
+            .toList(), type, message);
+    }
+
     @Transactional(readOnly = true)
     public List<Notification> getMesNotifications(UUID userId)
     {

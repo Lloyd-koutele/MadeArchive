@@ -12,13 +12,14 @@ const parseJwt = (token: string) => {
   } catch { return null; }
 };
 
-// Priorité des rôles : ADMIN > ADMIN_UO > ARCHIVISTE > USER — reflète la hiérarchie
+// Priorité des rôles : ADMIN > ADMIN_UO > RESPONSABLE_UO > ARCHIVISTE > USER — reflète la hiérarchie
 // des rôles côté serveur (SecurityConfig.roleHierarchy : ADMIN > ADMIN_UO > USER,
 // ARCHIVISTE > USER — ADMIN_UO est plus "élevé" qu'ARCHIVISTE, pas l'inverse).
 const getPrimaryRole = (rolesString: string): string => {
   const rolesList = rolesString.split(',').map(r => r.trim());
   if (rolesList.includes('ADMIN')) return 'ADMIN';
   if (rolesList.includes('ADMIN_UO')) return 'ADMIN_UO';
+  if (rolesList.includes('RESPONSABLE_UO')) return 'RESPONSABLE_UO';
   if (rolesList.includes('ARCHIVISTE')) return 'ARCHIVISTE';
   return 'USER';
 };
@@ -29,6 +30,7 @@ const getPrimaryRole = (rolesString: string): string => {
 export const ROUTES: Record<string, string> = {
   ADMIN: '/admin',
   ADMIN_UO: '/admin_uo',
+  RESPONSABLE_UO: '/responsable',
   ARCHIVISTE: '/archiviste',
   USER: '/user'
 };
@@ -61,6 +63,7 @@ export const loginUser = async (email: string, password: string) => {
     localStorage.setItem('token', token);
     localStorage.setItem('refreshToken', data.refreshToken ?? '');
     localStorage.setItem('userInfo', JSON.stringify(userInfo));
+    localStorage.setItem('accueilSignature', '1');   // message d'accueil, une fois par connexion (AccueilSignature)
 
     if (!ROUTES[primaryRole]) {
       throw new Error("Rôle non reconnu");

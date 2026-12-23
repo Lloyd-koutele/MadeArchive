@@ -1,0 +1,143 @@
+/* Signature du responsable d'unité : espace de signature, dépôts à corriger, réglage des types. */
+.sig-page-liste, .sig-ma-signature { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 2rem; }
+.sig-page-liste h2, .sig-ma-signature h2 { font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; color: var(--dark-choc); }
+.sig-ma-signature { max-width: 640px; }
+.sig-ma-signature h3 { font-size: 0.95rem; color: var(--dark-choc); }
+.sig-intro { font-size: 0.9rem; color: var(--dark-choc); line-height: 1.5; }
+.sig-aide { font-size: 0.78rem; color: var(--text-light); line-height: 1.45; }
+.sig-vide { padding: 1.5rem 0.5rem; text-align: center; color: var(--text-light); font-size: 0.9rem; }
+.sig-retard { color: var(--error); font-weight: 600; }
+
+.sig-champ {
+    font: inherit; font-size: 0.88rem; color: var(--dark-choc); background: var(--white-choc);
+    border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.55rem 0.7rem; width: 100%; min-width: 0;
+}
+.sig-champ:focus-visible, .sig-bloc textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sig-etiquette { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; font-weight: 600; color: var(--dark-choc); }
+.sig-lien { background: none; border: none; padding: 0; font: inherit; font-size: 0.84rem; color: var(--dark-soft); text-decoration: underline; cursor: pointer; }
+.sig-petit { padding: 0.35rem 0.8rem; font-size: 0.8rem; white-space: nowrap; }
+.sig-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; }
+.btn-confirm:disabled, .btn-cancel:disabled, .sig-inactif { opacity: 0.5; cursor: not-allowed; }
+.sig-btn-danger { background: var(--error); border-color: var(--error); }
+
+/* Listes */
+.sig-filtres { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.sig-filtres > * { flex: 1 1 200px; max-width: 320px; }
+.sig-selection {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; padding: 0.6rem 0.9rem; font-size: 0.88rem;
+    color: var(--dark-choc); background: var(--white-choc); border: 1px solid var(--accent); border-radius: var(--radius-sm);
+    /* En bas et collée : placée au-dessus du tableau, elle décalerait les lignes au moment où l'on coche. */
+    position: sticky; bottom: 0.6rem; z-index: 2;
+}
+.sig-selection .btn-confirm { margin-left: auto; }
+.sig-table-cadre { overflow-x: auto; background: var(--white-choc); border: 1px solid var(--border); border-radius: var(--radius); }
+.sig-table { width: 100%; border-collapse: collapse; font-size: 0.87rem; color: var(--dark-choc); }
+.sig-table th { text-align: left; font-size: 0.76rem; font-weight: 600; color: var(--text-light); padding: 0.65rem 0.8rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.sig-table td { padding: 0.65rem 0.8rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.sig-table tbody tr:last-child td { border-bottom: none; }
+.sig-table td:last-child:has(button) { text-align: right; }
+.sig-col-choix { width: 2.4rem; }
+.sig-titre { background: none; border: none; padding: 0; font: inherit; font-weight: 600; color: var(--dark-choc); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.sig-titre:hover { text-decoration: underline; }
+.sig-sous { display: block; margin-top: 0.15rem; font-size: 0.78rem; font-weight: 400; color: var(--text-light); overflow-wrap: anywhere; }
+.sig-sous.sig-retard { color: var(--error); }
+
+/* Lot */
+.sig-lot { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.8rem 1rem; background: var(--white-choc); border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.88rem; color: var(--dark-choc); }
+.sig-lot-tete { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem 1rem; }
+.sig-lot progress { width: 100%; height: 8px; accent-color: var(--dark-soft); }
+.sig-lot ul { margin: 0; padding-left: 1.1rem; max-height: 160px; overflow-y: auto; font-size: 0.82rem; }
+.sig-recap { margin: 0 0 1rem; padding-left: 1.1rem; font-size: 0.88rem; color: var(--dark-choc); overflow-wrap: anywhere; }
+
+/* Examen d'un document */
+.sig-examen { display: flex; gap: 1.2rem; align-items: stretch; }
+.sig-examen-page { flex: 1 1 60%; min-width: 0; height: 68vh; display: flex; flex-direction: column; }
+.sig-examen-cote { flex: 1 1 40%; min-width: 260px; max-height: 68vh; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; padding: 2px; }
+.sig-infos { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 0.9rem; margin: 0; font-size: 0.85rem; color: var(--dark-choc); }
+.sig-infos-ligne { display: contents; }
+.sig-infos dt { color: var(--text-light); }
+.sig-infos dd { margin: 0; overflow-wrap: anywhere; }
+.sig-alerte { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.7rem 0.85rem; font-size: 0.86rem; color: var(--error); background: rgba(155, 58, 58, 0.08); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.sig-bloc { display: flex; flex-direction: column; gap: 0.6rem; font-size: 0.87rem; color: var(--dark-choc); }
+.sig-bloc label { font-weight: 600; font-size: 0.82rem; }
+.sig-bloc textarea { font: inherit; font-size: 0.88rem; padding: 0.6rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); resize: vertical; color: var(--dark-choc); }
+.sig-correction { display: flex; flex-direction: column; gap: 0.8rem; }
+.sig-remplacer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; }
+.sig-remplacer input[type=file], .sig-import input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.sig-remplacer label:focus-within, .sig-import:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sig-historique { margin: 0; padding: 0.8rem 0 0 1.1rem; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--text-light); display: flex; flex-direction: column; gap: 0.4rem; }
+.sig-historique strong { color: var(--dark-choc); }
+.sig-historique-motif { display: block; color: var(--dark-choc); overflow-wrap: anywhere; }
+
+/* Placement sur la page */
+.sig-placement { display: flex; flex-direction: column; gap: 0.5rem; height: 100%; min-height: 0; }
+.sig-placement-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.84rem; color: var(--dark-choc); }
+.sig-placement-barre button { border: 1px solid var(--border); background: var(--white-choc); color: var(--dark-choc); border-radius: var(--radius-sm); width: 30px; height: 30px; cursor: pointer; }
+.sig-placement-barre button:disabled { opacity: 0.4; cursor: default; }
+.sig-placement-defile { flex: 1; min-height: 0; overflow: auto; background: var(--cream); padding: 0.8rem; border-radius: var(--radius-sm); }
+.sig-page { position: relative; box-shadow: var(--shadow-sm); background: #fff; }
+.sig-page canvas { display: block; width: 100%; height: auto; }
+.sig-cadre {
+    position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
+    border: 1.5px dashed var(--dark-soft); background: rgba(var(--accent-rgb), 0.1); cursor: move; touch-action: none; user-select: none;
+}
+.sig-cadre:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sig-cadre img { flex: 0 1 62%; min-height: 0; max-width: 100%; object-fit: contain; pointer-events: none; }
+.sig-cadre-vide { font-size: clamp(0.5rem, 1.1vw, 0.8rem); font-weight: 600; color: var(--dark-soft); pointer-events: none; }
+.sig-cadre-texte { font-size: clamp(0.4rem, 0.8vw, 0.62rem); color: var(--dark-choc); line-height: 1.2; white-space: nowrap; pointer-events: none; }
+.sig-feuille .sig-cadre-texte { display: none; }
+.sig-cadre-poignee { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; background: var(--dark-soft); clip-path: polygon(100% 0, 100% 100%, 0 100%); cursor: nwse-resize; }
+
+/* Ma signature */
+.sig-actuelle { display: flex; align-items: center; gap: 1.2rem; }
+.sig-actuelle img { height: 90px; max-width: 320px; object-fit: contain; background: var(--white-choc); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.6rem; }
+.sig-dessin { display: flex; flex-direction: column; gap: 0.8rem; }
+.sig-dessin canvas { width: 100%; height: 220px; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); touch-action: none; cursor: crosshair; }
+.sig-import { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; padding: 2.4rem 1rem; text-align: center; background: var(--white-choc); border: 1.5px dashed var(--border); border-radius: var(--radius); cursor: pointer; font-size: 0.9rem; color: var(--dark-choc); }
+.sig-import i { font-size: 1.6rem; color: var(--dark-soft); }
+.sig-apercu { display: flex; flex-direction: column; gap: 0.9rem; font-size: 0.88rem; color: var(--dark-choc); }
+.sig-specimen, .sig-feuille { background: #fff; border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
+.sig-specimen { padding: 1.6rem; }
+.sig-specimen > span, .sig-feuille > span:not(.sig-cadre) { display: block; height: 6px; margin-bottom: 9px; background: var(--cream); }
+.sig-specimen > span:nth-child(4), .sig-feuille > span:nth-child(5) { width: 60%; }
+.sig-specimen-pied { width: 55%; margin: 1.2rem 0 0 auto; text-align: center; min-height: 130px; }
+.sig-specimen-pied img { max-width: 100%; max-height: 110px; object-fit: contain; }
+.sig-curseur { display: flex; flex-direction: column; gap: 0.35rem; font-weight: 600; font-size: 0.84rem; }
+.sig-curseur input { accent-color: var(--dark-soft); }
+.sig-curseur .sig-aide { font-weight: 400; }
+
+/* Suppléances */
+.sig-suppleance { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.8rem; }
+.sig-suppleance .sig-etiquette { flex: 1 1 170px; max-width: 280px; }
+
+/* Réglage d'un type */
+.sig-reglage { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.9rem 1rem; margin: 0.9rem 0; display: flex; flex-direction: column; gap: 0.7rem; color: var(--dark-choc); }
+.sig-reglage legend { font-size: 0.84rem; font-weight: 600; padding: 0 0.4rem; }
+.sig-choix { display: flex; flex-wrap: wrap; gap: 0.5rem 1.2rem; font-size: 0.87rem; }
+.sig-choix label, .sig-case { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.87rem; }
+.sig-reglage-place { display: flex; gap: 1.1rem; align-items: flex-start; }
+.sig-reglage-place > div:last-child { flex: 1; display: flex; flex-direction: column; gap: 0.6rem; }
+.sig-feuille { position: relative; flex: 0 0 180px; width: 180px; aspect-ratio: 210 / 297; padding: 16px 14px; }
+
+/* Badges, menu, message d'accueil */
+.sig-badge { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.7rem; font-weight: 600; padding: 0.12rem 0.5rem; border-radius: 999px; margin-left: 0.4rem; white-space: nowrap; }
+.sig-badge-signe { background: rgba(74, 124, 89, 0.14); color: #35603f; }
+.sig-badge-non-signe { background: var(--cream); color: var(--text-light); }
+.sig-pastille { display: inline-block; min-width: 20px; margin-left: 0.5rem; padding: 0 6px; border-radius: 999px; background: var(--error); color: #fff; font-size: 0.7rem; font-weight: 700; line-height: 20px; text-align: center; }
+.uo-tab .sig-pastille { min-width: 16px; line-height: 16px; font-size: 0.62rem; padding: 0 5px; }
+.sig-accueil .confirm-dialog-message p { margin: 0 0 0.5rem; }
+.sig-accueil .confirm-dialog-actions { flex-wrap: wrap; }
+
+/* Signatures d'un document archivé */
+.sig-section { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.8rem 0; font-size: 0.86rem; color: var(--dark-choc); }
+.sig-verifiee { display: flex; gap: 0.6rem; }
+.sig-verifiee > i { margin-top: 0.15rem; color: var(--success); }
+.sig-verifiee-ko > i { color: var(--error); }
+.sig-verifiee > div { display: flex; flex-direction: column; gap: 0.1rem; overflow-wrap: anywhere; }
+
+@media (max-width: 900px) {
+    .sig-examen { flex-direction: column; }
+    .sig-examen-page { flex: none; height: 55vh; }
+    .sig-examen-cote { max-height: none; }
+    .sig-reglage-place { flex-direction: column; }
+}

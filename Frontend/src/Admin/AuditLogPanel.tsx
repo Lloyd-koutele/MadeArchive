@@ -62,6 +62,16 @@ const ACTION_LABELS: Record<AuditAction, string> = {
     DOSSIER_SUPPRIME: 'Dossier supprimé',
     CHAINE_AUDIT_VERIFICATION_DEMANDEE: 'Vérification de la chaîne demandée',
     CLE_CHIFFREMENT_ANOMALIE: 'Clé de chiffrement absente ou différente',
+    DOCUMENT_SOUMIS_SIGNATURE: 'Soumis à la signature du responsable',
+    DOCUMENT_SIGNE: 'Signé par le responsable',
+    DOCUMENT_SIGNATURE_REFUSEE: 'Signature refusée',
+    DOCUMENT_SIGNATURE_ABANDONNEE: 'Dépôt abandonné après refus',
+    SIGNATURE_ECHOUEE: 'Échec de signature',
+    SIGNATURE_LOT_LANCE: 'Signature par lot lancée',
+    SIGNATURE_MANUSCRITE_MODIFIEE: 'Signature manuscrite modifiée',
+    SUPPLEANCE_CREEE: 'Suppléance créée',
+    SUPPLEANCE_ANNULEE: 'Suppléance annulée',
+    TYPE_DOCUMENT_SIGNATURE_MODIFIEE: 'Signature attendue du type modifiée',
     FICHIER_REFUSE: 'Fichier refusé (type ou structure invalide)',
     IMPORT_LIEN_REFUSE: "Lien d'import refusé (adresse interdite)",
 };
@@ -74,6 +84,7 @@ const CIBLE_LABELS: Record<AuditCible, string> = {
     GROUPE_ACCES: 'Groupe d\'accès',
     TYPE_DOCUMENT: 'Type de document',
     DOSSIER: 'Dossier',
+    DEMANDE_SIGNATURE: 'Demande de signature',
 };
 
 function formatHorodatage(iso: string): string {

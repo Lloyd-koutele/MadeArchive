@@ -42,6 +42,11 @@ const LIBELLES: Record<string, string> = {
     PLAN_CLASSEMENT_NOEUD_DEPLACE: 'Activité déplacée', PLAN_CLASSEMENT_NOEUD_SUPPRIME: 'Activité supprimée',
     DOCUMENT_PREUVE_ALTEREE: 'Preuve d\'intégrité altérée', CATALOGUE_ANCRE: 'Catalogue ancré', CATALOGUE_ANCRAGE_ROMPU: 'Ancrage du catalogue rompu',
     CLE_CHIFFREMENT_ANOMALIE: 'Clé de chiffrement absente ou différente',
+    DOCUMENT_SOUMIS_SIGNATURE: 'Soumis à la signature du responsable', DOCUMENT_SIGNE: 'Signé par le responsable',
+    DOCUMENT_SIGNATURE_REFUSEE: 'Signature refusée', DOCUMENT_SIGNATURE_ABANDONNEE: 'Dépôt abandonné après refus',
+    SIGNATURE_ECHOUEE: 'Échec de signature', SIGNATURE_LOT_LANCE: 'Signature par lot lancée',
+    SIGNATURE_MANUSCRITE_MODIFIEE: 'Signature manuscrite modifiée', SUPPLEANCE_CREEE: 'Suppléance créée', SUPPLEANCE_ANNULEE: 'Suppléance annulée',
+    TYPE_DOCUMENT_SIGNATURE_MODIFIEE: 'Signature attendue du type modifiée',
     FICHIER_REFUSE: 'Fichier refusé (type ou structure invalide)', IMPORT_LIEN_REFUSE: 'Lien d\'import refusé (adresse interdite)',
 };
 

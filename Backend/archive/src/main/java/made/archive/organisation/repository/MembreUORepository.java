@@ -31,6 +31,14 @@ public interface MembreUORepository extends JpaRepository<MembreUniteOrganisatio
 
     // ---- Ajouts pour éviter les N+1 ----
 
+    /** Membres actifs, au compte actif, qui ont ce rôle. */
+    @Query("SELECT m FROM MembreUniteOrganisationnelle m " +
+           "JOIN FETCH m.uniteOrganisationnelle " +
+           "JOIN FETCH m.user u " +
+           "JOIN u.roles r " +
+           "WHERE m.actif = true AND u.actif = true AND r.name = :role")
+    List<MembreUniteOrganisationnelle> findActifsParRole(@Param("role") made.archive.utilisateur.entite.Role_Name role);
+
     @Query("SELECT m FROM MembreUniteOrganisationnelle m " +
            "JOIN FETCH m.uniteOrganisationnelle " +
            "JOIN FETCH m.user " +

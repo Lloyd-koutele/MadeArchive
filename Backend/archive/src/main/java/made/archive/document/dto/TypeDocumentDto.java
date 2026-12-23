@@ -35,6 +35,16 @@ public class TypeDocumentDto
     /** "03 Finances › 03.2 Factures" — chemin lisible complet, null si non classé. */
     private String activite;
 
+    /** Signature du responsable d'unité — voir ExigenceSignature / ModeSignature. Modifiable même si le type a des documents. */
+    private String signatureExigence;
+    private String signatureMode;
+    private Boolean signatureLotAutorise;
+    private Integer signaturePage;
+    private Double signatureX;
+    private Double signatureY;
+    private Double signatureLargeur;
+    private Double signatureHauteur;
+
     private List <DocumentDetailDto> documents;
     private Long uoId;
     private String uoNom;

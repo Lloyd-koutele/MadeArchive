@@ -16,7 +16,10 @@ import made.archive.integrite.dto.RapportVerificationDto;
 import made.archive.integrite.entite.Attestation;
 import made.archive.audit.entite.AuditAction;
 import made.archive.audit.entite.AuditCible;
+import made.archive.cryptographie.service.SignaturePdfService;
+import made.archive.cryptographie.service.SignaturePdfService.SignatureConstatee;
 import made.archive.document.entite.Document;
+import made.archive.document.entite.EtatSignature;
 import made.archive.document.entite.DocumentStatus;
 import made.archive.utilisateur.entite.User;
 import made.archive.commun.exception.BusinessException;
@@ -40,6 +43,7 @@ public class AttestationService
     private final AuditLogService auditLogService;
     private final AppProperties appProperties;
     private final VerificationDocumentService verificationDocumentService;
+    private final SignaturePdfService signaturePdf;
 
     static final String VERDICT_DEGRADE = "DEGRADE";
     static final String MESSAGE_DOCUMENT_CORROMPU = "L'intégrité de ce document n'est plus confirmée : aucune attestation "
@@ -178,7 +182,8 @@ public class AttestationService
             doc.getUploadedBy().getTelephone(),
             lien,
             attestation.getVerifieLe(),
-            VERDICT_DEGRADE.equals(attestation.getVerdictVerification())
+            VERDICT_DEGRADE.equals(attestation.getVerdictVerification()),
+            signaturesDe(doc)
         );
 
         auditLogService.log(null, AuditAction.ATTESTATION_CONSULTEE_PUBLIQUEMENT,
@@ -188,6 +193,13 @@ public class AttestationService
             true);
 
         return attestationPdfService.genererPdf(data);
+    }
+
+    private List<String> signaturesDe(Document doc)
+    {
+        return doc.getEtatSignature() != EtatSignature.SIGNE ? List.of()
+            : signaturePdf.verifier(documentService.lireBytesPdfAViaAttestation(doc)).stream()
+                .map(SignatureConstatee::description).toList();
     }
 
     /**

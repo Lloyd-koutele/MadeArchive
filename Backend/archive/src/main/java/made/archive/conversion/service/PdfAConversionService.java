@@ -284,6 +284,22 @@ public class PdfAConversionService
         }
     }
 
+    /**
+     * Contrôle un PDF déjà archivable qui vient d'être complété (signature électronique ajoutée) : il doit rester conforme.
+     * Ne convertit rien — une conversion détruirait la signature. PDF/A-2b et 3b sont tous deux acceptés : un document
+     * archivé avant un changement de pdfa.partie garde son profil d'origine.
+     */
+    public void verifierToujoursConforme(byte[] pdf, String nomFichier) throws PdfAConversionException
+    {
+        List<String> erreurs = validerVeraPdf(pdf, profilVise());
+        if (!erreurs.isEmpty()
+            && !validerVeraPdf(pdf, profilVise() == PDFAFlavour.PDFA_2_B ? PDFAFlavour.PDFA_3_B : PDFAFlavour.PDFA_2_B).isEmpty())
+        {
+            throw new PdfAConversionException("Le document signé " + nomFichier + " n'est plus conforme "
+                + props.getLibelleProfil() + " : " + resumer(erreurs));
+        }
+    }
+
     private String versionVeraPdf()
     {
         return "veraPDF " + ReleaseDetails.byId("core-jakarta").getVersion();

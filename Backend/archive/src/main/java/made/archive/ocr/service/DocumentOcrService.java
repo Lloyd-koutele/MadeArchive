@@ -119,6 +119,12 @@ public class DocumentOcrService
                     documentDejaArchive(originalSha256, uo.getId(), uploadedBy));
             }
 
+            if (documentRepository.existeDepotEnAttenteDeSignature(originalSha256, uo.getId()))
+            {
+                throw new BusinessException(
+                    "Ce fichier a déjà été déposé dans votre unité : il attend une signature ou une correction");
+            }
+
             // ── 2d. Éligibilité PKI PRÉCOCE ───────────────────────────────────
             // Même logique que l'anti-doublon ci-dessus : sans ça, un archiviste
             // sans clé active remplissait tout le formulaire de métadonnées

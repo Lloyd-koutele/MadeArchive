@@ -92,6 +92,10 @@ public class AttestationPdfService
                             ? " - vérification limitée à l'empreinte enregistrée (aucune preuve indépendante disponible pour ce document ancien)"
                             : " - fichier, signature et horodatage conformes"), y);
                 }
+                for (String signature : data.signatures())
+                {
+                    y = champ(cs, "Signature du responsable", signature, y);
+                }
                 y -= 15;
 
                 y = sectionTitre(cs, "Métadonnées à l'archivage", y);

@@ -77,6 +77,8 @@ export interface DocumentListItemDto {
     createAt:        string | null;
     /** "Version 1", "Version 2"... ou "Final". null/undefined si jamais versionné (pas de badge). */
     versionLabel?:   string | null;
+    /** NON_SIGNE | SIGNE, null si le type ne prévoit pas de signature du responsable. */
+    etatSignature?:  string | null;
     /** Statut d'avant corbeille (ex. "CORRUPTED") — non-null uniquement quand status === "CORBEILLE". */
     statutAvantCorbeille?: string | null;
     /** Date de purge définitive prévue — non-null uniquement quand status === "CORBEILLE". */
@@ -149,6 +151,8 @@ export interface DocumentDetailDto {
     version:         number;
     /** "Version 1", "Version 2"... ou "Final". null si jamais versionné (pas de badge). */
     versionLabel:     string | null;
+    /** NON_SIGNE | SIGNE, null si le type ne prévoit pas de signature du responsable. */
+    etatSignature?:   string | null;
     /** Chaîne complète (v1 → ... → Final), y compris ce document. Vide si jamais versionné. */
     historiqueVersions: DocumentVersionDto[];
     /** Ce qui a déclenché status === 'CORRUPTED' (hash différent, échec déchiffrement...) ou 'MISSING'. Null sinon. */
@@ -889,6 +893,8 @@ export interface BulkUploadItemResultDto {
     typeDocument: string;
     status:       'SUCCESS' | 'FAILED';
     documentId?:  string;
+    /** Type à signature obligatoire : déposé, mais hors des archives tant que le responsable n'a pas signé. */
+    enAttenteSignature?: boolean;
     erreur?:      string;
 }
 
@@ -898,6 +904,20 @@ export interface BulkUploadReportDto {
     failed:  number;
     details: BulkUploadItemResultDto[];
 }
+
+/** Message après un dépôt entièrement réussi : ce qui attend une signature n'est pas encore archivé, il faut le dire. */
+export const messageDepotReussi = (report: BulkUploadReportDto): string => {
+    const enAttente = report.details.filter(d => d.enAttenteSignature).length;
+    const archives = report.success - enAttente;
+    const phrases: string[] = [];
+    if (archives > 0) phrases.push(archives > 1 ? `${archives} documents archivés avec succès` : 'Document archivé avec succès');
+    if (enAttente > 0) {
+        phrases.push(enAttente > 1
+            ? `${enAttente} documents envoyés à la signature du responsable, ils seront archivés une fois signés`
+            : 'Document envoyé à la signature du responsable, il sera archivé une fois signé');
+    }
+    return phrases.join('. ');
+};
 
 // ┌─────────────────────────────────────────────────────────────────────────┐
 // │ Upload : BULK Same-Type — source distante via lien web                  │

@@ -12,6 +12,10 @@ import java.util.UUID;
 public class DocumentListItemDto
 {
     private UUID          documentId;
+
+    /** NON_SIGNE, SIGNE, ou null si la signature est sans objet. */
+    private String etatSignature;
+
     private String        titre;
     private Long          typeDocumentId;
     private String        typeDocumentNom;

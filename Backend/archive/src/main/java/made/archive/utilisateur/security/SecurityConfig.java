@@ -238,7 +238,8 @@ public class SecurityConfig
                 "ROLE_ADMIN > ROLE_USER\n" +
                 "ROLE_ARCHIVISTE > ROLE_USER\n"+
                 "ROLE_ADMIN > ROLE_ADMIN_UO\n" +
-                "ROLE_ADMIN_UO > ROLE_USER"
+                "ROLE_ADMIN_UO > ROLE_USER\n" +
+                "ROLE_RESPONSABLE_UO > ROLE_USER"
        
         );
     }

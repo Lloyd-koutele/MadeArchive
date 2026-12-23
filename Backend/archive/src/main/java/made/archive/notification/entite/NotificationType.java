@@ -85,5 +85,20 @@ public enum NotificationType
     /** Les preuves d'intégrité en base d'un document (empreinte, signature, jeton, ancrage) ont été modifiées
      *  hors de l'application, ou la vérification d'un ancrage/scellement a échoué — envoyée aux ADMIN globaux
      *  et aux ADMIN_UO ayant autorité. Voir integrite.service.PreuveIntegriteService. */
-    INTEGRITE_PREUVE_ALTEREE
+    INTEGRITE_PREUVE_ALTEREE,
+
+    /** Un document attend la signature du responsable d'unité (ou de son suppléant). */
+    SIGNATURE_A_FAIRE,
+
+    /** Le document déposé par cet archiviste a été signé. */
+    SIGNATURE_EFFECTUEE,
+
+    /** Signature refusée — le motif saisi par le responsable est dans le message. */
+    SIGNATURE_REFUSEE,
+
+    /** Rappel : des documents à signature obligatoire attendent depuis plusieurs jours. */
+    SIGNATURE_RELANCE,
+
+    /** Désignation comme suppléant d'un responsable, ou fin de cette suppléance. */
+    SUPPLEANCE_SIGNATURE
 }

@@ -36,7 +36,7 @@ import { useNotify } from "../notifications/NotificationProvider";
 import { useConfirm } from "../notifications/ConfirmProvider";
 
 interface RoleField {
-    name: "ADMIN" | "ADMIN_UO" | "ARCHIVISTE" | "USER";
+    name: "ADMIN" | "ADMIN_UO" | "RESPONSABLE_UO" | "ARCHIVISTE" | "USER";
 }
 
 interface User {

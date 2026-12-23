@@ -96,6 +96,11 @@ public interface DocumentRepository extends JpaRepository<Document, UUID>, JpaSp
      */
     boolean existsByOriginalSha256AndUniteOrganisationnelle_Id(String originalSha256, Long uoId);
 
+    /** Ce fichier attend déjà une signature obligatoire (ou une correction) dans l'unité : il n'est pas encore dans "documents". */
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM demandes_signature d WHERE d.obligatoire AND d.original_sha256 = :empreinte "
+        + "AND d.uo_id = :uoId AND d.statut IN ('EN_ATTENTE','EN_COURS','A_CORRIGER'))", nativeQuery = true)
+    boolean existeDepotEnAttenteDeSignature(@Param("empreinte") String empreinte, @Param("uoId") Long uoId);
+
     /** Le document déjà archivé avec ce fichier source dans l'unité (au plus un : contrainte unique original_sha256 + uo_id). */
     Optional<Document> findByOriginalSha256AndUniteOrganisationnelle_Id(String originalSha256, Long uoId);
 

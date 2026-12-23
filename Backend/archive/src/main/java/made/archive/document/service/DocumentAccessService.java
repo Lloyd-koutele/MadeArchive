@@ -490,6 +490,7 @@ public class DocumentAccessService
     {
         return DocumentListItemDto.builder()
             .documentId(doc.getId())
+            .etatSignature(doc.getEtatSignature() != null ? doc.getEtatSignature().name() : null)
             .titre(doc.getTitre())
             .typeDocumentId(doc.getTypeDocument().getId())
             .typeDocumentNom(doc.getTypeDocument().getNom())

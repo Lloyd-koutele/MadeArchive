@@ -25,6 +25,8 @@ import made.archive.audit.entite.AuditCible;
 import made.archive.document.entite.DataType;
 import made.archive.document.entite.Document;
 import made.archive.document.entite.DocumentStatus;
+import made.archive.document.entite.EtatSignature;
+import made.archive.document.entite.ExigenceSignature;
 import made.archive.document.entite.GroupeAccess;
 import made.archive.document.entite.MetaData;
 import made.archive.notification.entite.NotificationType;
@@ -99,8 +101,38 @@ public class DocumentUploadeService
     private final PreuveIntegriteService                                    preuveIntegriteService;
     private final ManifestePreuveService                                    manifestePreuveService;
     private final made.archive.integrite.service.ControleClePkiService      controleClePki;
+    private final made.archive.organisation.repository.UniteOrganisationnelleRepository uniteOrganisationnelleRepository;
+
+    /** Circuit de signature du responsable d'unité (module signature) — résolu à l'appel : il dépend lui-même de ce service. */
+    private final org.springframework.beans.factory.ObjectProvider<CircuitSignature> circuitSignature;
+
+    public static final String DEPOT_DEJA_EN_ATTENTE =
+        "Ce fichier a déjà été déposé dans votre unité : il attend une signature ou une correction";
 
     private TransactionTemplate transactionTemplate;
+
+    /**
+     * Variantes de l'archivage demandées par le circuit de signature.
+     *
+     * @param controleSeul       vérifier le dépôt (doublon, dossier, version, métadonnées, clé) sans rien archiver
+     * @param versionSignee      copie signée d'un document déjà archivé : garde son échéance de conservation et son
+     *                           emplacement physique et n'entraîne pas les règles d'extraction
+     * @param uoId               unité figée à l'ouverture de la demande de signature : l'archiviste a pu en changer, ou perdre
+     *                           sa clé, depuis (null : unité actuelle de l'archiviste, dépôt ordinaire)
+     * @param etatSignature      indication portée par le document archivé
+     * @param dansLaTransaction  écritures à valider ou annuler AVEC le document (null : aucune)
+     */
+    public record OptionsArchivage(boolean controleSeul, boolean versionSignee, Long uoId, EtatSignature etatSignature,
+        java.util.function.Consumer<Document> dansLaTransaction)
+    {
+        public static final OptionsArchivage CONTROLE = new OptionsArchivage(true, false, null, null, null);
+
+        /** Archivage d'un document qui vient d'être signé : déjà contrôlé au dépôt, au nom d'un archiviste peut-être parti. */
+        boolean apresSignature()
+        {
+            return uoId != null;
+        }
+    }
 
     @PostConstruct
     void initTransactionTemplate()
@@ -160,6 +192,67 @@ public class DocumentUploadeService
             throw new made.archive.commun.exception.AccessDeniedException("Cette session de dépôt appartient à un autre utilisateur");
         }
 
+        TypeDocument type = typeDocumentRepository.findById(sessionData.typeDocumentId)
+            .orElseThrow(() -> new BusinessException("Type de document introuvable"));
+
+        UniteOrganisationnelle uoDepot = uniteOrganisationnelleService.getUOActuelleEntite(connecte.getId());
+        if (documentRepository.existeDepotEnAttenteDeSignature(sessionData.originalSha256, uoDepot.getId()))
+        {
+            logEchecUpload(request, DEPOT_DEJA_EN_ATTENTE);
+            throw new BusinessException(DEPOT_DEJA_EN_ATTENTE);
+        }
+
+        if (type.getSignatureExigence() == ExigenceSignature.OBLIGATOIRE)
+        {
+            // Rien n'est archivé avant la signature : le document attend hors de la table "documents", donc invisible dans
+            // toutes les listes, recherches et exports. Les contrôles passent maintenant, pas le jour de la signature.
+            archiver(request, sessionData, connecte.getId(), OptionsArchivage.CONTROLE);
+            UUID demandeId;
+            try
+            {
+                demandeId = circuitSignature.getObject().deposer(request, sessionData, connecte.getId());
+            }
+            catch (BusinessException e)
+            {
+                logEchecUpload(request, e.getMessage());
+                throw e;
+            }
+            ocrSessionCache.deleteSession(sessionId);
+            return DocumentUploadResultDto.builder()
+                .status(DocumentStatus.PENDING)
+                .demandeSignatureId(demandeId)
+                .originalSha256(sessionData.originalSha256)
+                .pdfaSha256(sessionData.pdfaSha256)
+                .metaDataSuggestions(new LinkedHashMap<>())
+                .build();
+        }
+
+        boolean facultative = type.getSignatureExigence() == ExigenceSignature.FACULTATIVE;
+        DocumentUploadResultDto resultat = archiver(request, sessionData, connecte.getId(),
+            new OptionsArchivage(false, false, null, facultative ? EtatSignature.NON_SIGNE : null, null));
+        ocrSessionCache.deleteSession(sessionId);
+        if (facultative)
+        {
+            try
+            {
+                circuitSignature.getObject().proposer(resultat.getDocumentId(), connecte.getId(), sessionData.extractedText);
+            }
+            catch (Exception e)
+            {
+                // Le document est archivé : une proposition de signature manquée ne doit pas passer pour un échec d'archivage.
+                log.warn("[Upload-Phase2] Proposition de signature échouée pour {} : {}", resultat.getDocumentId(), e.getMessage());
+            }
+        }
+        return resultat;
+    }
+
+    /**
+     * Archivage proprement dit d'un PDF/A prêt (déposé à l'instant, ou qui vient d'être signé), au nom de l'archiviste
+     * {@code archivisteId}.
+     */
+    public DocumentUploadResultDto archiver(FinalizeUploadRequestDto request, OcrSessionCache.OcrSessionData sessionData,
+        UUID archivisteId, OptionsArchivage options)
+    {
         try
         {
             // ── 1. Entités liées ──────────────────────────────────────────────
@@ -168,12 +261,14 @@ public class DocumentUploadeService
                 .orElseThrow(() -> new BusinessException("Type de document introuvable"));
 
             User uploadedBy = userRepository
-                .findById(request.getDocumentUploadDto().getUploadedById())
+                .findById(archivisteId)
                 .orElseThrow(() -> new BusinessException("Utilisateur introuvable"));
 
             // ── 1b. UO de l'archiviste — scope de la détection de doublons ────────
-            UniteOrganisationnelle uo =
-                uniteOrganisationnelleService.getUOActuelleEntite(uploadedBy.getId());
+            UniteOrganisationnelle uo = options.apresSignature()
+                ? uniteOrganisationnelleRepository.findById(options.uoId())
+                    .orElseThrow(() -> new BusinessException("Unité organisationnelle introuvable"))
+                : uniteOrganisationnelleService.getUOActuelleEntite(uploadedBy.getId());
 
             // ── 1c. Dossier (optionnel) — rattachement à un dossier/affaire ─────
             // Autorité vérifiée ICI, pas seulement filtrée côté liste (voir
@@ -189,7 +284,10 @@ public class DocumentUploadeService
             {
                 dossierDemande = dossierRepository.findById(dossierId)
                     .orElseThrow(() -> new BusinessException("Dossier introuvable : " + dossierId));
-                dossierService.verifierPeutArchiverDans(dossierDemande, uploadedBy);
+                if (!options.apresSignature())
+                {
+                    dossierService.verifierPeutArchiverDans(dossierDemande, uploadedBy);
+                }
             }
 
             // ── 1d. Version précédente (optionnelle) — chaînage v1 → v2 → ... ──
@@ -255,12 +353,21 @@ public class DocumentUploadeService
                 request.getMetaDataValidated(), typeDocument);
 
             // ── 3b. Éligibilité PKI — vérifiée tôt, avant tout I/O coûteux ─────
-            if (uploadedBy.getPkiKeyStatus() != PkiKeyStatus.ACTIVE
-                || uploadedBy.getPkiKeyAlias() == null || uploadedBy.getPkiKeyAlias().isBlank())
+            boolean cleActive = uploadedBy.getPkiKeyStatus() == PkiKeyStatus.ACTIVE
+                && uploadedBy.getPkiKeyAlias() != null && !uploadedBy.getPkiKeyAlias().isBlank();
+            // Compte de l'archiviste supprimé entre le dépôt et la signature : la clé du système scelle à sa place.
+            final String aliasCle = cleActive || !options.apresSignature()
+                ? uploadedBy.getPkiKeyAlias() : PreuveIntegriteService.ALIAS_SYSTEME;
+            if (!cleActive && !options.apresSignature())
             {
                 throw new BusinessException(
                     "Vous ne possédez pas de clé de signature PKI active. "
                     + "Contactez un administrateur.");
+            }
+
+            if (options.controleSeul())
+            {
+                return null;
             }
 
             // ── 4. PKI : signature avec la clé de l'archiviste qui dépose ─────────
@@ -274,7 +381,9 @@ public class DocumentUploadeService
             {
                 // La signature est vérifiée aussitôt avec la clé publique enregistrée pour cet archiviste : si la clé du
                 // jeton n'est plus celle d'origine, l'archivage est refusé (voir ControleClePkiService).
-                signature = controleClePki.signerEtControler(uploadedBy, sessionData.pdfaSha256);
+                signature = cleActive
+                    ? controleClePki.signerEtControler(uploadedBy, sessionData.pdfaSha256)
+                    : hsmKeyStoreService.sign(aliasCle, sessionData.pdfaSha256);
                 log.info("[PKI] Document signé avec la clé de l'archiviste {}", uploadedBy.getId());
             }
             catch (BusinessException e)
@@ -352,7 +461,7 @@ public class DocumentUploadeService
             // remplacement corrige le contenu, pas les droits d'archivage déjà
             // acquis. Si elle était nulle (aucune limite), elle le reste.
             LocalDate retentionUntil;
-            if (documentPrecedent != null && documentPrecedent.getStatus().estIndisponible())
+            if (documentPrecedent != null && (documentPrecedent.getStatus().estIndisponible() || options.versionSignee()))
             {
                 retentionUntil = documentPrecedent.getRetentionUntil();
             }
@@ -451,6 +560,7 @@ public class DocumentUploadeService
                     document.setDocumentRacine(racineVersion);
                     document.setDerniereVersion(true);
                     document.setStatus(DocumentStatus.ACTIVE);
+                    document.setEtatSignature(options.etatSignature());
                     document.setIntegrityLevel(request.getDocumentUploadDto().getIntegrityLevel());
                     document.setTypeDocument(typeDocument);
                     document.setUploadedBy(uploadedBy);
@@ -502,6 +612,11 @@ public class DocumentUploadeService
                         document.setPlanClassementNoeud(documentPrecedent.getPlanClassementNoeud());
                     }
 
+                    if (options.versionSignee())
+                    {
+                        // Même original papier : la copie signée est au même endroit, sans compter une place de plus.
+                        document.setPhysicalLocation(documentPrecedent.getPhysicalLocation());
+                    }
                     UUID physicalLocationId = request.getDocumentUploadDto().getPhysicalLocationId();
                     if (physicalLocationId != null)
                     {
@@ -517,7 +632,7 @@ public class DocumentUploadeService
 
                     // Scellement de l'enregistrement par la clé HSM de l'archiviste — dans la même transaction que
                     // la création : le document n'existe jamais sans sa preuve. L'identifiant n'est connu qu'ici.
-                    preuveIntegriteService.sceller(saved, uploadedBy.getPkiKeyAlias());
+                    preuveIntegriteService.sceller(saved, aliasCle);
 
                     // Le prédécesseur n'est plus la version actuelle — bascule
                     // atomique avec la création de cette nouvelle version.
@@ -533,6 +648,10 @@ public class DocumentUploadeService
                     dataTypesToSave.forEach(dt -> dt.setDocument(saved));
                     dataTypeRepository.saveAll(dataTypesToSave);
 
+                    if (options.dansLaTransaction() != null)
+                    {
+                        options.dansLaTransaction().accept(saved);
+                    }
                     return saved;
                 });
             }
@@ -641,7 +760,7 @@ public class DocumentUploadeService
             try
             {
                 String extractedTextPourRegex = sessionData.extractedText;
-                if (extractedTextPourRegex != null && !extractedTextPourRegex.isBlank()
+                if (!options.versionSignee() && extractedTextPourRegex != null && !extractedTextPourRegex.isBlank()
                     && typeDocument.getMetaData() != null && !typeDocument.getMetaData().isEmpty())
                 {
                     Map<String, String> fieldValues = request.getMetaDataValidated().stream()
@@ -694,9 +813,6 @@ public class DocumentUploadeService
                     hasExtractedText ? extractedText : null,
                     dataTypesToSave);
             }
-
-            // ── 13. Nettoyage session ──────────────────────────────────────────
-            ocrSessionCache.deleteSession(sessionId);
 
             auditLogService.log(uploadedBy,
                 documentPrecedent != null ? AuditAction.DOCUMENT_NOUVELLE_VERSION : AuditAction.DOCUMENT_UPLOAD_REUSSI,

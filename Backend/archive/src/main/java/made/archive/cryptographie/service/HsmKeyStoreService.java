@@ -260,6 +260,15 @@ public class HsmKeyStoreService
      */
     public String sign(String alias, String sha256Hash)
     {
+        return byteArrayToHexString(signerDonnees(alias, hexStringToByteArray(sha256Hash)));
+    }
+
+    /**
+     * Signature RSA/SHA-256 brute de données quelconques (attributs signés d'une signature PDF PAdES, corps d'un
+     * certificat X.509…). Même règle que {@link #sign} : la clé privée ne quitte jamais cette méthode ni le jeton.
+     */
+    public byte[] signerDonnees(String alias, byte[] donnees)
+    {
         lock.readLock().lock();
         try
         {
@@ -281,9 +290,9 @@ public class HsmKeyStoreService
                 ? Signature.getInstance(SIGNATURE_ALGORITHM, fournisseurPkcs11)
                 : Signature.getInstance(SIGNATURE_ALGORITHM);
             signature.initSign(privateKey);
-            signature.update(hexStringToByteArray(sha256Hash));
+            signature.update(donnees);
 
-            return byteArrayToHexString(signature.sign());
+            return signature.sign();
         }
         catch (BusinessException e)
         {

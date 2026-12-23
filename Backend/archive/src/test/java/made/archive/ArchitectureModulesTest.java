@@ -46,6 +46,7 @@ class ArchitectureModulesTest
         Map.entry("ocr", Set.of("commun", "conversion", "cryptographie", "document", "integrite", "notification", "organisation", "stockage", "utilisateur")),
         Map.entry("organisation", Set.of("audit", "commun", "document", "notification", "utilisateur")),
         Map.entry("recherche", Set.of("audit", "commun", "document", "organisation", "utilisateur")),
+        Map.entry("signature", Set.of("audit", "commun", "conversion", "cryptographie", "document", "integrite", "notification", "ocr", "organisation", "stockage", "utilisateur")),
         Map.entry("stockage", Set.of()),
         Map.entry("utilisateur", Set.of("audit", "commun", "cryptographie", "document", "organisation")));
 

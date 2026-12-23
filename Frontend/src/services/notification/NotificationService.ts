@@ -11,7 +11,12 @@ export type NotificationType =
     | 'DOCUMENT_HORODATAGE_REUSSI'
     | 'GROUPE_MEMBRE_AJOUTE'
     | 'GROUPE_MEMBRE_RETIRE'
-    | 'DOCUMENT_MIS_EN_CORBEILLE';
+    | 'DOCUMENT_MIS_EN_CORBEILLE'
+    | 'SIGNATURE_A_FAIRE'
+    | 'SIGNATURE_EFFECTUEE'
+    | 'SIGNATURE_REFUSEE'
+    | 'SIGNATURE_RELANCE'
+    | 'SUPPLEANCE_SIGNATURE';
 
 export interface NotificationDto {
     id:       number;

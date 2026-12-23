@@ -15,6 +15,7 @@ import DossiersPanel from '../organisation/DossiersPanel';
 import ExportPanel from '../organisation/ExportPanel';
 import AuditLogPanel from './AuditLogPanel';
 import FixityCheckPanel from './FixityCheckPanel';
+import SuiviSignatures from '../signature/SuiviSignatures';
 import DocumentsArchivesPanel from './DocumentsArchivesPanel';
 import { getUsersByUO, updateUserStatus as updateStatus, supprimerUtilisateur, annulerSuppressionUtilisateur } from "../services/admin/AdminService";
 import {
@@ -36,7 +37,7 @@ import { useNotify } from "../notifications/NotificationProvider";
 import { useConfirm } from "../notifications/ConfirmProvider";
 
 interface RoleField {
-    name: "ADMIN" | "ADMIN_UO" | "ARCHIVISTE" | "USER";
+    name: "ADMIN" | "ADMIN_UO" | "RESPONSABLE_UO" | "ARCHIVISTE" | "USER";
 }
 
 interface User {
@@ -68,8 +69,8 @@ interface UONode {
     cheminComplet: string;
 }
 
-type MainView = 'profile' | 'contenu';
-const VUES_ADMIN: readonly MainView[] = ['profile', 'contenu'];
+type MainView = 'profile' | 'contenu' | 'signatures';
+const VUES_ADMIN: readonly MainView[] = ['profile', 'contenu', 'signatures'];
 type Tab = 'utilisateurs' | 'archives' | 'corbeille' | 'dossiers' | 'journal';
 const ONGLETS_ADMIN: readonly Tab[] = ['utilisateurs', 'archives', 'corbeille', 'dossiers', 'journal'];
 
@@ -455,6 +456,15 @@ function AdminUoDashboard() {
                                 </button>
                             </div>
 
+                            <div className="main-header">
+                                <button
+                                    onClick={() => setMainView('signatures')}
+                                    className={`sidebar-btn ${mainView === 'signatures' ? 'active-tab' : ''}`}
+                                >
+                                    <i className="fa-solid fa-signature"/> Suivi des signatures
+                                </button>
+                            </div>
+
                             <div className="sidebar-section-label">Organisation</div>
                             {rootUO && currentUOId && (
                                 <UOTree
@@ -476,6 +486,8 @@ function AdminUoDashboard() {
                         <Profile userId={userInfo?.id} />
                     )}
 
+
+                    {mainView === 'signatures' && <SuiviSignatures />}
 
                     {mainView === 'contenu' && currentUO && (
                         <>

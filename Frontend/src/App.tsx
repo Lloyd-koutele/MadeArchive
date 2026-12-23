@@ -11,6 +11,8 @@ import './Style/global.css'
 
 import { getUserRole, hasRole, ROUTES } from './auth/authService';
 import AdminUoDashboard from './Admin/AdminUoDashboard.tsx';
+import ResponsableDashboard from './signature/ResponsableDashboard.tsx';
+import './Style/signature/Signature.css';
 import SessionGuard from './auth/SessionGuard.tsx';
 import AttestationPublique from './Page/AttestationPublique.tsx';
 import AttestationDocumentPublique from './Page/AttestationDocumentPublique.tsx';
@@ -76,6 +78,14 @@ const router = createBrowserRouter([
     path: '/archiviste', element:
       <PrivateRoute requiredRole={["ARCHIVISTE"]}>
         <ArchivisteDashboard/>
+      </PrivateRoute>
+  },
+
+  // Tout utilisateur connecté : un suppléant peut avoir n'importe quel rôle. Le serveur vérifie ce que chacun peut signer.
+  {
+    path: '/responsable', element:
+      <PrivateRoute>
+        <ResponsableDashboard />
       </PrivateRoute>
   },
 

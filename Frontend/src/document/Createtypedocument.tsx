@@ -5,6 +5,8 @@ import type { MetaDataDto, SortFinal, TypeDocumentDto } from '../services/docume
 import TypeDocumentFormFields from './TypeDocumentFormFields';
 import { getPlanClassement, aplatirPlanClassement, rattacherTypeAActivite } from '../services/organisation/PlanClassementService';
 import type { PlanClassementOption } from '../services/organisation/PlanClassementService';
+import ReglageSignature from '../signature/ReglageSignature';
+import { REGLAGE_PAR_DEFAUT, champsSignature } from '../signature/reglage';
 import { useNotify } from '../notifications/NotificationProvider';
 import '../Style/document/Typedocument.css';
 
@@ -22,6 +24,7 @@ function CreateTypeDocument({ onsuccess, restrictToUO }: CreateTypeDocumentProps
     const [metaData, setMetaData] = useState<MetaDataDto[]>([{ nom: '', obligatoire: false }]);
     const [isLoading, setIsLoading] = useState(false);
     const [activites, setActivites] = useState<PlanClassementOption[]>([]);
+    const [signature, setSignature] = useState(REGLAGE_PAR_DEFAUT);
     const [activiteId, setActiviteId] = useState<number | null>(null);
 
     useEffect(() => {
@@ -54,6 +57,7 @@ function CreateTypeDocument({ onsuccess, restrictToUO }: CreateTypeDocumentProps
                 sortFinal,
                 periodGrace: delaiGrace,
                 uoId: restrictToUO.id,
+                ...champsSignature(signature),
                 metaData: metaData.map(m => ({ nom: m.nom.trim(), obligatoire: m.obligatoire || false }))
             };
             const cree = await createTypeDocument(dto);
@@ -70,6 +74,7 @@ function CreateTypeDocument({ onsuccess, restrictToUO }: CreateTypeDocumentProps
             setSortFinal('CONSERVER');
             setDelaiGrace(null);
             setActiviteId(null);
+            setSignature(REGLAGE_PAR_DEFAUT);
             setMetaData([{ nom: '', obligatoire: false }]);
             setTimeout(() => onsuccess?.(), 1500);
         } catch (err: any) {
@@ -92,6 +97,7 @@ function CreateTypeDocument({ onsuccess, restrictToUO }: CreateTypeDocumentProps
                     delaiGrace={delaiGrace} onDelaiGraceChange={setDelaiGrace}
                     activites={activites} activiteId={activiteId} onActiviteChange={setActiviteId}
                     metaData={metaData} onMetaDataChange={setMetaData}
+                    signature={<ReglageSignature valeur={signature} onChange={setSignature} />}
                     actions={(
                         <button type="submit" className="form-submit-btn td-submit" disabled={isLoading}>
                             {isLoading ? 'Création en cours...' : 'Créer le type de document'}

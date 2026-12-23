@@ -40,6 +40,8 @@ interface TypeDocumentFormFieldsProps {
     /** Bouton(s) d'action du formulaire (création / mise à jour), affiché au bas de la liste des champs, à côté
      *  de « + Ajouter un champ ». */
     actions?: ReactNode;
+    /** Réglage de la signature du responsable, affiché avant la liste des champs. */
+    signature?: ReactNode;
 }
 
 function TypeDocumentFormFields({
@@ -51,6 +53,7 @@ function TypeDocumentFormFields({
     delaiGrace, onDelaiGraceChange,
     activites, activiteId, onActiviteChange,
     actions,
+    signature,
 }: TypeDocumentFormFieldsProps) {
 
     const handleMetaChange = (index: number, field: keyof MetaDataDto, value: any) => {
@@ -181,6 +184,8 @@ function TypeDocumentFormFields({
                     )}
                 </div>
             </div>
+
+            {signature}
 
             <div className="td-section">
                 <div className="td-section-header">

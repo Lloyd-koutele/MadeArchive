@@ -7,6 +7,8 @@ import Modal from '../Page/Modal';
 import GestionGroupe from '../document/GestionGroupe';
 import ImportDocuments from '../document/ImportDocuments';
 import type { BulkUploadReportDto } from '../services/document/DocumentService';
+import { SignatureBadge } from '../signature/commun';
+import SignaturesSection from '../signature/SignaturesSection';
 import VersionBadge from '../document/VersionBadge';
 import { genererAttestation } from '../services/document/AttestationService';
 import { modifierAcces, modifierMetaDataDocument, getTypeDocumentById } from '../services/document/DocumentService';
@@ -32,7 +34,8 @@ import {
     envoyerDocumentCorbeille,
     restaurerDocumentDepuisCorbeille,
     retentionEstDepassee,
-    formaterNouvelleEcheanceRetention
+    formaterNouvelleEcheanceRetention,
+    messageDepotReussi
 
  } from '../services/document/DocumentService';
 import type {
@@ -781,11 +784,7 @@ function MesDocumentsArchiviste({
 
         if (report.failed === 0)
         {
-            notify.success(
-                report.success > 1
-                    ? `${report.success} documents uploadés avec succès`
-                    : "Document uploadé avec succès"
-            );
+            notify.success(messageDepotReussi(report));
         }
         else if (report.success === 0)
         {
@@ -1292,6 +1291,7 @@ function MesDocumentsArchiviste({
                                     <p className="doc-grid-title" title={doc.titre}>
                                         {doc.titre}
                                         <VersionBadge label={doc.versionLabel} />
+                                        <SignatureBadge etat={doc.etatSignature} />
                                     </p>
                                     {/* Statut, accès et date d'archivage volontairement absents ici —
                                         déjà visibles dans le détail (bouton "i" ci-dessous). */}
@@ -1404,6 +1404,7 @@ function MesDocumentsArchiviste({
                                         <td className="td-nom">
                                             {doc.titre}
                                             <VersionBadge label={doc.versionLabel} />
+                                            <SignatureBadge etat={doc.etatSignature} />
                                         </td>
                                         <td className="med-col-acces">
                                             <span className={`doc-access-tag ${doc.access === 'PUBLIC' ? 'public' : 'prive'}`}>
@@ -1705,6 +1706,7 @@ function DocumentDetailPanel({
             <div className="details-row">
                 <strong>Titre :</strong> {detail.titre}
                 <VersionBadge label={detail.versionLabel} />
+                <SignatureBadge etat={detail.etatSignature} />
             </div>
             <div className="details-row">
                 <strong>Type :</strong> {detail.typeDocumentNom}
@@ -1904,6 +1906,7 @@ function DocumentDetailPanel({
             )}
 
             {/* Journal du document : espace archiviste, donc toujours autorisé (le serveur le vérifie aussi). */}
+            <SignaturesSection documentId={detail.documentId} etat={detail.etatSignature} />
             <DocumentJournal documentId={detail.documentId} />
         </div>
     );

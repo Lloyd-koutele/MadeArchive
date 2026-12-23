@@ -179,5 +179,19 @@ public enum AuditAction
     PLAN_CLASSEMENT_NOEUD_DEPLACE,
     PLAN_CLASSEMENT_NOEUD_SUPPRIME,
     /** Rattachement/changement/détachement de l'activité d'un type de document. */
-    TYPE_DOCUMENT_ACTIVITE_MODIFIEE
+    TYPE_DOCUMENT_ACTIVITE_MODIFIEE,
+
+    // ── Signature par le responsable d'unité (voir module signature) ─────────────
+    /** Document déposé, ou corrigé, et mis en attente de la signature du responsable. */
+    DOCUMENT_SOUMIS_SIGNATURE,
+    DOCUMENT_SIGNE,
+    /** Refus motivé : le document est renvoyé à l'archiviste. */
+    DOCUMENT_SIGNATURE_REFUSEE,
+    DOCUMENT_SIGNATURE_ABANDONNEE,
+    SIGNATURE_ECHOUEE,
+    SIGNATURE_LOT_LANCE,
+    SIGNATURE_MANUSCRITE_MODIFIEE,
+    SUPPLEANCE_CREEE,
+    SUPPLEANCE_ANNULEE,
+    TYPE_DOCUMENT_SIGNATURE_MODIFIEE
 }

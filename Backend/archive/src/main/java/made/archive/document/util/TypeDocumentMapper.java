@@ -51,6 +51,15 @@ public class TypeDocumentMapper
             dto.setMetaData(List.of());
         }
 
+        dto.setSignatureExigence(entity.getSignatureExigence().name());
+        dto.setSignatureMode(entity.getSignatureMode().name());
+        dto.setSignatureLotAutorise(entity.isSignatureLotAutorise());
+        dto.setSignaturePage(entity.getSignaturePage());
+        dto.setSignatureX(entity.getSignatureX());
+        dto.setSignatureY(entity.getSignatureY());
+        dto.setSignatureLargeur(entity.getSignatureLargeur());
+        dto.setSignatureHauteur(entity.getSignatureHauteur());
+
         dto.setRegexGenerated(entity.getRegexGenerated());
         dto.setExtractionRegexJson(entity.getExtractionRegexJson());
 

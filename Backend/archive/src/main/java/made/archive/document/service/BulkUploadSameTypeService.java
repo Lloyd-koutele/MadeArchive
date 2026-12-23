@@ -210,6 +210,7 @@ public class BulkUploadSameTypeService
                     .typeDocument(resolveTypeName(request))
                     .status("SUCCESS")
                     .documentId(result.getDocumentId())
+                    .enAttenteSignature(result.getDemandeSignatureId() != null)
                     .build());
 
                 log.info("[BulkSameType-Phase2] OK : {} → doc {}", nomFichier, result.getDocumentId());

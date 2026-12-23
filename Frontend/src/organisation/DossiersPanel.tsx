@@ -26,11 +26,14 @@ import {
     getThumbnailBlob,
     downloadPdfA,
     envoyerDocumentCorbeille,
+    messageDepotReussi,
 } from '../services/document/DocumentService';
 import type { UserDto, DocumentListItemDto, DocumentDetailDto, BulkUploadReportDto } from '../services/document/DocumentService';
 import { positionSousElement } from '../components/ancrageMenu';
 import type { PositionMenu } from '../components/ancrageMenu';
 import Modal from '../Page/Modal';
+import { SignatureBadge } from '../signature/commun';
+import SignaturesSection from '../signature/SignaturesSection';
 import VersionBadge from '../document/VersionBadge';
 import NouvelleVersionModal, { peutDeposerVersion, sourceDe } from '../components/NouvelleVersionModal';
 import type { SourceNouvelleVersion } from '../components/NouvelleVersionModal';
@@ -535,11 +538,7 @@ function DossiersPanel({ uoId, canCreate = true, initialDossierId = null, initia
         if (dossierActif) chargerSousDossiers(dossierActif.id);
 
         if (report.failed === 0) {
-            notify.success(
-                report.success > 1
-                    ? `${report.success} documents archivés avec succès`
-                    : 'Document archivé avec succès'
-            );
+            notify.success(messageDepotReussi(report));
         } else if (report.success === 0) {
             const premiereErreur = report.details.find(d => d.status === 'FAILED')?.erreur;
             notify.error(
@@ -1478,6 +1477,7 @@ function DossiersPanel({ uoId, canCreate = true, initialDossierId = null, initia
                                         <p className="doc-grid-title" title={doc.titre}>
                                             {doc.titre}
                                             <VersionBadge label={doc.versionLabel} />
+                                            <SignatureBadge etat={doc.etatSignature} />
                                         </p>
 
                                         <div className="td-actions doc-grid-actions">
@@ -1560,6 +1560,7 @@ function DossiersPanel({ uoId, canCreate = true, initialDossierId = null, initia
                                             <td className="td-nom">
                                                 {doc.titre}
                                                 <VersionBadge label={doc.versionLabel} />
+                                                <SignatureBadge etat={doc.etatSignature} />
                                             </td>
                                             <td>
                                                 <span className={`doc-access-tag ${doc.access === 'PUBLIC' ? 'public' : 'prive'}`}>
@@ -2136,6 +2137,7 @@ function DocumentDetailLectureSeule({ detail }: { detail: DocumentDetailDto }) {
             <div className="details-row">
                 <strong>Titre :</strong> {detail.titre}
                 <VersionBadge label={detail.versionLabel} />
+                <SignatureBadge etat={detail.etatSignature} />
             </div>
             <div className="details-row">
                 <strong>Type :</strong> {detail.typeDocumentNom}
@@ -2174,6 +2176,7 @@ function DocumentDetailLectureSeule({ detail }: { detail: DocumentDetailDto }) {
                     </div>
                 </div>
             )}
+            <SignaturesSection documentId={detail.documentId} etat={detail.etatSignature} />
         </div>
     );
 }

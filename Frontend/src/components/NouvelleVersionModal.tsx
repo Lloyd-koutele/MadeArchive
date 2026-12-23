@@ -1,6 +1,7 @@
 import Modal from '../Page/Modal';
 import ImportDocuments from '../document/ImportDocuments';
 import { useNotify } from '../notifications/NotificationProvider';
+import { messageDepotReussi } from '../services/document/DocumentService';
 import type { BulkUploadReportDto, DocumentListItemDto } from '../services/document/DocumentService';
 
 export interface SourceNouvelleVersion {
@@ -38,7 +39,7 @@ function NouvelleVersionModal({ source, onClose, onTermine }: Props) {
         onClose();
         onTermine();
         if (report.failed === 0) {
-            notify.success('Nouvelle version déposée');
+            notify.success(report.details.some(d => d.enAttenteSignature) ? messageDepotReussi(report) : 'Nouvelle version déposée');
         } else if (report.success === 0) {
             const premiereErreur = report.details.find(d => d.status === 'FAILED')?.erreur;
             notify.error(`Échec du dépôt${premiereErreur ? ` : ${premiereErreur}` : ''}`);

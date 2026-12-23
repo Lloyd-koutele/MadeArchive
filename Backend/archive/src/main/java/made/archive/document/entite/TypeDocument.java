@@ -10,6 +10,8 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
@@ -91,6 +93,30 @@ public class TypeDocument
      */
     @Column(name = "systeme", nullable = false)
     private boolean systeme = false;
+
+    /** Signature du responsable d'unité : voir ExigenceSignature. Ne vaut que pour les dépôts à venir. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "signature_exigence", nullable = false, length = 20)
+    private ExigenceSignature signatureExigence = ExigenceSignature.AUCUNE;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "signature_mode", nullable = false, length = 20)
+    private ModeSignature signatureMode = ModeSignature.NUMERIQUE;
+
+    @Column(name = "signature_lot_autorise", nullable = false)
+    private boolean signatureLotAutorise = true;
+
+    /** Emplacement proposé pour l'image : page (0 = dernière), puis position et taille en proportion de la page. Null = défaut. */
+    @Column(name = "signature_page")
+    private Integer signaturePage;
+    @Column(name = "signature_x")
+    private Double signatureX;
+    @Column(name = "signature_y")
+    private Double signatureY;
+    @Column(name = "signature_largeur")
+    private Double signatureLargeur;
+    @Column(name = "signature_hauteur")
+    private Double signatureHauteur;
 
     @Column(name = "extraction_regex_json", columnDefinition = "TEXT", nullable = true)
     private String extractionRegexJson;

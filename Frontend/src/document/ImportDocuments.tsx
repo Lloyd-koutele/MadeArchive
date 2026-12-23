@@ -1520,6 +1520,7 @@ export function BulkReport({ report }: { report: BulkUploadReportDto }) {
                         >
                             <i className={`fa-solid ${item.status === 'SUCCESS' ? 'fa-check' : 'fa-xmark'}`} />
                             <span className="bulk-item-name">{item.nomFichier}</span>
+                            {item.enAttenteSignature && <span className="sig-aide">En attente de signature du responsable</span>}
                             {item.erreur && (
                                 <span className="bulk-item-error">{item.erreur}</span>
                             )}

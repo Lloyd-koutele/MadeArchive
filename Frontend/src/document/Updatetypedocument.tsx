@@ -1,10 +1,12 @@
 // document/Updatetypedocument.tsx
 import React, { useState, useEffect } from 'react';
-import { updateTypeDocument, modifierSortFinalTypeDocument, modifierDelaiGraceTypeDocument } from '../services/document/TypedocumentService';
+import { updateTypeDocument, modifierSignatureTypeDocument, modifierSortFinalTypeDocument, modifierDelaiGraceTypeDocument } from '../services/document/TypedocumentService';
 import type { MetaDataDto, SortFinal, TypeDocumentDto } from '../services/document/TypedocumentService';
 import TypeDocumentFormFields from './TypeDocumentFormFields';
 import { getPlanClassement, aplatirPlanClassement, rattacherTypeAActivite } from '../services/organisation/PlanClassementService';
 import type { PlanClassementOption } from '../services/organisation/PlanClassementService';
+import ReglageSignature from '../signature/ReglageSignature';
+import { REGLAGE_PAR_DEFAUT, champsSignature, reglageDe } from '../signature/reglage';
 import { useNotify } from '../notifications/NotificationProvider';
 import '../Style/document/Typedocument.css';
 
@@ -22,6 +24,7 @@ function UpdateTypeDocument({ initialData, onsuccess }: UpdateTypeDocumentProps)
     const [metaData, setMetaData] = useState<MetaDataDto[]>([{ nom: '', obligatoire: false }]);
     const [isLoading, setIsLoading] = useState(false);
     const [activites, setActivites] = useState<PlanClassementOption[]>([]);
+    const [signature, setSignature] = useState(REGLAGE_PAR_DEFAUT);
     const [activiteId, setActiviteId] = useState<number | null>(null);
 
     useEffect(() => {
@@ -38,6 +41,7 @@ function UpdateTypeDocument({ initialData, onsuccess }: UpdateTypeDocumentProps)
             setSortFinal(initialData.sortFinal ?? 'CONSERVER');
             setDelaiGrace(initialData.periodGrace ?? null);
             setActiviteId(initialData.planClassementNoeudId ?? null);
+            setSignature(reglageDe(initialData));
             setMetaData(
                 initialData.metaData && initialData.metaData.length > 0
                     ? initialData.metaData.map(m => ({ id: m.id, nom: m.nom, obligatoire: m.obligatoire }))
@@ -73,7 +77,14 @@ function UpdateTypeDocument({ initialData, onsuccess }: UpdateTypeDocumentProps)
         let succesPrincipal = true;
         let succesSortFinal = true;
 
-        try {
+        // Envoyé seulement s'il a changé : sinon, sur un type déjà utilisé, le refus du serveur masquerait la réussite
+        // des autres réglages (signature, sort final…), qui restent modifiables.
+        const metaDe = (l: MetaDataDto[]) => JSON.stringify(l.map(m => [m.id ?? null, m.nom, !!m.obligatoire]));
+        const principalModifie = nom.trim() !== (initialData.nom ?? '')
+            || retentionYears !== (initialData.retentionYears ?? null)
+            || metaDe(metaData) !== metaDe(initialData.metaData ?? []);
+
+        if (principalModifie) try {
             const dto: TypeDocumentDto = {
                 nom: nom.trim(),
                 retentionYears,
@@ -117,8 +128,19 @@ function UpdateTypeDocument({ initialData, onsuccess }: UpdateTypeDocumentProps)
             }
         }
 
+        // Signature du responsable : appel dédié, un changement ne vaut que pour les prochains dépôts.
+        let succesSignature = true;
+        if (JSON.stringify(signature) !== JSON.stringify(reglageDe(initialData))) {
+            try {
+                await modifierSignatureTypeDocument(initialData.id, champsSignature(signature));
+            } catch (err: any) {
+                succesSignature = false;
+                notify.error(err.message || "Erreur lors de la modification de la signature");
+            }
+        }
+
         setIsLoading(false);
-        if (succesPrincipal && succesSortFinal && succesDelai && succesActivite) {
+        if (succesPrincipal && succesSortFinal && succesDelai && succesActivite && succesSignature) {
             notify.success("Type de document mis à jour avec succès");
             setTimeout(() => onsuccess?.(), 1500);
         }
@@ -135,6 +157,7 @@ function UpdateTypeDocument({ initialData, onsuccess }: UpdateTypeDocumentProps)
                     delaiGrace={delaiGrace} onDelaiGraceChange={setDelaiGrace}
                     activites={activites} activiteId={activiteId} onActiviteChange={setActiviteId}
                     metaData={metaData} onMetaDataChange={setMetaData}
+                    signature={<ReglageSignature valeur={signature} onChange={setSignature} existant />}
                     actions={(
                         <button type="submit" className="form-submit-btn td-submit" disabled={isLoading}>
                             {isLoading ? 'Mise à jour en cours...' : 'Mettre à jour'}

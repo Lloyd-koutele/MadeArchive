@@ -70,6 +70,7 @@ class UserServiceTest
     @Mock private MembreUORepository               membreUORepository;
     @Mock private JournalAuditRepository           journalAuditRepository;
     @Mock private HsmKeyStoreService               hsmKeyStoreService;
+    @Mock private made.archive.cryptographie.service.AutoriteCertificationService autoriteCertification;
 
     @InjectMocks
     private UserService service;

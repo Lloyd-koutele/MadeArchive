@@ -63,6 +63,9 @@ public class UserService
     private HsmKeyStoreService hsmKeyStoreService;
 
     @Autowired
+    private made.archive.cryptographie.service.AutoriteCertificationService autoriteCertification;
+
+    @Autowired
     private AuditLogService auditLogService;
 
     @Autowired
@@ -544,6 +547,18 @@ public class UserService
                     continue;
                 }
                 cible.setPkiKeyStatus(PkiKeyStatus.REVOKED);
+            }
+
+            // Responsable d'unité (ou suppléant) : sa clé personnelle est détruite, son certificat révoqué. Les documents
+            // qu'il a signés restent vérifiables : la signature est antérieure à la révocation.
+            try
+            {
+                autoriteCertification.revoquer(id);
+            }
+            catch (BusinessException e)
+            {
+                log.error("Révocation du certificat de signature du compte {} impossible, suppression reportée : {}", emailCible, e.getMessage());
+                continue;
             }
 
             // Suppression logique : le compte a déjà servi. On coupe tout ce qui

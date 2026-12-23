@@ -77,7 +77,7 @@ class VerificationDocumentServiceTest
         audit = mock(AuditLogService.class);
         UserRepository users = mock(UserRepository.class);
         service = new VerificationDocumentService(documentService, storage, encryption, hashService, preuves, jetons,
-            chaine, audit, users);
+            chaine, audit, users, mock(made.archive.cryptographie.service.SignaturePdfService.class));
 
         User u = new User();
         u.setEmail("lecteur@univ.sn");

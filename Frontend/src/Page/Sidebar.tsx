@@ -3,6 +3,8 @@ import '../Style/Page/Sidebar.css';
 import { getCurrentUserRole, getUserRoles, logout, ROUTES } from '../auth/authService';
 import { getMyUO } from '../services/organisation/UOService';
 import NotificationBell from './NotificationBell';
+import AccueilSignature from '../signature/AccueilSignature';
+import { useCompteursSignature } from '../services/signature/SignatureService';
 
 interface SidebarProps {
     title: string;
@@ -18,6 +20,7 @@ interface SidebarProps {
 const ROLE_LABELS: Record<string, string> = {
     ADMIN: 'Administrateur',
     ADMIN_UO: "Administrateur d'unité",
+    RESPONSABLE_UO: "Responsable d'unité",
     ARCHIVISTE: 'Archiviste',
     USER: 'Utilisateur'
 };
@@ -33,6 +36,7 @@ const ROLE_ROUTES = ROUTES;
 const PANEL_LABELS: Record<string, string> = {
     ADMIN:    'Admin Panel',
     ADMIN_UO: 'Admin Panel',
+    RESPONSABLE_UO: 'Responsable Panel',
     ARCHIVISTE:   'Archiviste Panel',
     USER:     'User Panel'
 };
@@ -41,6 +45,7 @@ const PANEL_LABELS: Record<string, string> = {
 const PANEL_INITIALES: Record<string, string> = {
     ADMIN:    'A',
     ADMIN_UO: 'A',
+    RESPONSABLE_UO: 'R',
     ARCHIVISTE:   'Ar',
     USER:     'U'
 };
@@ -72,6 +77,7 @@ function Sidebar({ title, children, onTitleClick }: SidebarProps) {
     }, []);
 
     const roles = getUserRoles();
+    const compteurs = useCompteursSignature();
     const currentPath = window.location.pathname;
     // currentPath.startsWith(path) seul confondrait "/admin_uo" avec le préfixe
     // "/admin" (c'est un préfixe de CARACTÈRES, pas de SEGMENT d'URL) — exiger une
@@ -91,7 +97,7 @@ function Sidebar({ title, children, onTitleClick }: SidebarProps) {
     // getMyUO() ci-dessous), pas celle en cours de navigation dans l'arbre
     // (currentUOId côté AdminUoDashboard) : l'arbre peut se déplacer sur une
     // UO descendante sans que ça change qui administre le compte.
-    const afficheUO = roleAffiche === 'ARCHIVISTE' || roleAffiche === 'USER' || roleAffiche === 'ADMIN_UO';
+    const afficheUO = roleAffiche === 'ARCHIVISTE' || roleAffiche === 'USER' || roleAffiche === 'ADMIN_UO' || roleAffiche === 'RESPONSABLE_UO';
 
     // undefined = en cours de chargement, null = aucune UO rattachée
     const [uoNom, setUoNom] = useState<string | null | undefined>(undefined);
@@ -129,6 +135,7 @@ function Sidebar({ title, children, onTitleClick }: SidebarProps) {
 
     return (
         <>
+        <AccueilSignature />
         {/* Fond assombri derrière le tiroir — uniquement visible/cliquable sur
             mobile (voir Sidebar.css) : sur desktop la sidebar pousse déjà le
             contenu plutôt que de le recouvrir, aucun fond n'est nécessaire. */}
@@ -177,7 +184,7 @@ function Sidebar({ title, children, onTitleClick }: SidebarProps) {
             )}
 
             {/* Liste déroulante de switch — uniquement si 2 rôles ou plus */}
-            {open && roles.length >= 2 && (
+            {open && roles.length >= 2 && roles.includes(currentRole) && (
                 <div className='sidebar-role-switcher'>
                     <select
                         value={currentRole}
@@ -197,6 +204,15 @@ function Sidebar({ title, children, onTitleClick }: SidebarProps) {
 
             {open && (
                 <div className='sidebar-content'>
+                    {/* Responsable ou suppléant du moment, depuis n'importe quel espace */}
+                    {compteurs?.signataire && roleAffiche !== 'RESPONSABLE_UO' && (
+                        <div className='main-header'>
+                            <button className='sidebar-btn' onClick={() => window.location.assign(ROLE_ROUTES.RESPONSABLE_UO)}>
+                                <i className='fa-solid fa-signature' /> À signer
+                                {compteurs.obligatoires > 0 && <span className='sig-pastille'>{compteurs.obligatoires}</span>}
+                            </button>
+                        </div>
+                    )}
                     {children}
                 </div>
             )}

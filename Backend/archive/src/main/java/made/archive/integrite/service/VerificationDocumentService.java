@@ -18,7 +18,10 @@ import made.archive.integrite.dto.RapportVerificationDto;
 import made.archive.integrite.dto.RapportVerificationDto.Etape;
 import made.archive.audit.entite.AuditAction;
 import made.archive.audit.entite.AuditCible;
+import made.archive.cryptographie.service.SignaturePdfService;
+import made.archive.cryptographie.service.SignaturePdfService.SignatureConstatee;
 import made.archive.document.entite.Document;
+import made.archive.document.entite.EtatSignature;
 import made.archive.utilisateur.entite.User;
 import made.archive.commun.exception.BusinessException;
 import made.archive.cryptographie.exception.CleChiffrementException;
@@ -53,6 +56,7 @@ public class VerificationDocumentService
     private final AuditChainService auditChainService;
     private final AuditLogService auditLogService;
     private final UserRepository userRepository;
+    private final SignaturePdfService signaturePdf;
 
     @Transactional
     public RapportVerificationDto verifier(UUID documentId, UserDetails userDetails)
@@ -113,6 +117,10 @@ public class VerificationDocumentService
                 etapes.add(Etape.builder().code(p.code()).libelle(libelleDe(p.code())).statut(p.gravite().name())
                     .detail(p.texte()).build());
             }
+            if (doc.getEtatSignature() == EtatSignature.SIGNE)
+            {
+                etapes.add(etapeSignatureResponsable(clair));
+            }
             jetons.dateDuJeton(doc.getHorodatageToken()).ifPresent(rapport::horodatageAttesteLe);
 
             Constat constat = preuves.evaluer(doc, recalculee);
@@ -164,6 +172,30 @@ public class VerificationDocumentService
             case NON_VERIFIABLE -> Etape.builder().code("REFERENCE").libelle(libelle).statut("ALERTE")
                 .detail("Aucune preuve indépendante n'a pu être consultée (ancien document non signé ou clé de confiance absente).").build();
         };
+    }
+
+    /** Signature du responsable d'unité, relue dans le PDF lui-même : elle resterait vérifiable sans l'application. */
+    private Etape etapeSignatureResponsable(byte[] pdf)
+    {
+        var etape = Etape.builder().code("SIGNATURE_RESPONSABLE").libelle("Signature du responsable d'unité (PAdES)");
+        List<SignatureConstatee> signatures;
+        try
+        {
+            signatures = signaturePdf.verifier(pdf);
+        }
+        catch (RuntimeException e)
+        {
+            log.warn("[Verification] Signature du responsable illisible : {}", e.getMessage());
+            return etape.statut("ALERTE").detail("La signature n'a pas pu être lue dans le PDF.").build();
+        }
+        if (signatures.isEmpty())
+        {
+            return etape.statut("ECHEC").detail("Document marqué « Signé », mais aucune signature n'est présente dans le PDF.").build();
+        }
+        String detail = signatures.stream().map(SignatureConstatee::description).collect(java.util.stream.Collectors.joining(" ; "));
+        boolean integres = signatures.stream().allMatch(SignatureConstatee::integre);
+        boolean valides = signatures.stream().allMatch(SignatureConstatee::valide);
+        return etape.statut(valides ? "OK" : integres ? "ALERTE" : "ECHEC").detail(detail + ".").build();
     }
 
     /** Lit et déchiffre le PDF/A stocké ; ajoute l'étape correspondante. null si impossible. */

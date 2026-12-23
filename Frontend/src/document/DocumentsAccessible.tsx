@@ -32,6 +32,8 @@ import { getMyUO } from '../services/organisation/UOService';
 import { positionSousElement } from '../components/ancrageMenu';
 import type { PositionMenu } from '../components/ancrageMenu';
 import Modal from '../Page/Modal';
+import { SignatureBadge } from '../signature/commun';
+import SignaturesSection from '../signature/SignaturesSection';
 import VersionBadge from './VersionBadge';
 import GestionGroupe from './GestionGroupe';
 import { useNotify } from '../notifications/NotificationProvider';
@@ -1111,6 +1113,7 @@ function DocumentsAccessibles({ uoId = null, modeAdministration = false, modeArc
                                     <p className="doc-grid-title" title={doc.titre}>
                                         {doc.titre}
                                         <VersionBadge label={doc.versionLabel} />
+                                        <SignatureBadge etat={doc.etatSignature} />
                                     </p>
                                     <p className="doc-grid-type">{doc.typeDocumentNom}</p>
                                     {/* Statut, accès (public/privé) et date d'archivage retirés de la
@@ -1213,6 +1216,7 @@ function DocumentsAccessibles({ uoId = null, modeAdministration = false, modeArc
                                         <td className="td-nom">
                                             {doc.titre}
                                             <VersionBadge label={doc.versionLabel} />
+                                            <SignatureBadge etat={doc.etatSignature} />
                                         </td>
                                         <td>{doc.typeDocumentNom}</td>
                                         <td className="doc-col-acces">
@@ -1475,6 +1479,7 @@ function DocumentDetailPanel({
             <div className="details-row">
                 <strong>Titre :</strong> {detail.titre}
                 <VersionBadge label={detail.versionLabel} />
+                <SignatureBadge etat={detail.etatSignature} />
             </div>
             <div className="details-row"><strong>Type :</strong> {detail.typeDocumentNom}</div>
             <div className="details-row"><strong>Activité :</strong> {detail.activite ?? 'Non classé'}{detail.activite && !detail.activiteSurDocument ? '' : ''}</div>
@@ -1654,6 +1659,7 @@ function DocumentDetailPanel({
             )}
 
             {/* Journal réservé aux ADMIN, ADMIN_UO et ARCHIVISTE — le serveur le refuse aux autres (403/erreur). */}
+            <SignaturesSection documentId={detail.documentId} etat={detail.etatSignature} />
             {(hasRole('ADMIN') || hasRole('ADMIN_UO') || hasRole('ARCHIVISTE')) && (
                 <DocumentJournal documentId={detail.documentId} />
             )}
