@@ -24,6 +24,8 @@ spec:
         - name: minio
           image: {{ .Values.minio.image }}
           args: ["server", "/data", "--console-address", ":9001"]
+          # Compte sans droits par défaut dans cette image : ne pourrait pas écrire dans un volume créé par l'ancienne (root).
+          securityContext: { runAsUser: 0, runAsGroup: 0 }
           ports:
             - containerPort: 9000
             - containerPort: 9001
@@ -98,7 +100,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: mc
-          image: minio/mc:latest
+          image: {{ .Values.minio.image }}
           env:
             - name: MINIO_ACCESS_KEY
               valueFrom:

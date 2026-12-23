@@ -95,7 +95,7 @@ Détail des services déclarés dans `docker-compose.yml` (9 de base, plus Ollam
 | `frontend` | `madearchive-frontend` (build React → Nginx) | Interne (routé par Traefik) |
 | `app` | `madearchive-app` (Spring Boot) | Interne (routé par Traefik) |
 | `postgres` | `postgres:16-alpine` | Interne uniquement |
-| `minio` | `minio/minio` | Interne uniquement |
+| `minio` | `cgr.dev/chainguard/minio` | Interne uniquement |
 | `meilisearch` | `getmeili/meilisearch` | Interne uniquement |
 | `redis` | `redis:7-alpine` | Interne uniquement |
 | `ollama` | `ollama/ollama` | Interne uniquement — **optionnel** (profil `ollama`) |

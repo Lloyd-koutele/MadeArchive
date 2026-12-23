@@ -17,7 +17,11 @@ services:
       retries: 5
 
   minio:
-    image: minio/minio:latest
+    # MinIO a retiré ses images publiques (Docker Hub, Quay) : même logiciel, reconstruit par Chainguard.
+    # Version fixée par son empreinte : seule "latest" est publiée gratuitement, elle changerait sans prévenir.
+    image: cgr.dev/chainguard/minio:latest@sha256:c993248207127cc1e7d551822093bfc1c23b11b23fa27dea9b97544de95571b7
+    # L'image tourne par défaut sous un compte sans droits, qui ne peut pas écrire dans les volumes créés par l'ancienne (root).
+    user: "0:0"
     container_name: minio
     ports:
       - "127.0.0.1:9000:9000"
@@ -29,7 +33,8 @@ services:
       - minio_data:/data
     command: server /data --console-address ":9001"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      # Pas de curl dans cette image : "mc ready" interroge le même point de santé.
+      test: ["CMD", "mc", "ready", "local"]
       interval: 30s
       timeout: 20s
       retries: 3

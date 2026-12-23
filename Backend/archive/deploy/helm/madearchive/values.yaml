@@ -61,7 +61,8 @@ postgres:
 
 # ── MinIO (mode standalone — un noeud, un disque, par société) ────────────
 minio:
-  image: minio/minio:latest
+  # MinIO a retiré ses images publiques : reconstruction Chainguard (contient aussi mc, voir minio-init).
+  image: cgr.dev/chainguard/minio:latest@sha256:c993248207127cc1e7d551822093bfc1c23b11b23fa27dea9b97544de95571b7
   storageSize: 100Gi
   storageClassName: ""
   bucket: pdfa
